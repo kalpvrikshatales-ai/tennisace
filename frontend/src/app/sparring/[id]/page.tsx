@@ -1,6 +1,7 @@
 'use client'
 
 import { authFetch, authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+import MatchCenter, { MatchInbox } from '@/components/MatchCenter'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
@@ -670,212 +671,6 @@ function UploadBtn({ onFile, children, style }: { onFile: (f: File) => void; chi
   )
 }
 
-// ─── Log a Result modal ───────────────────────────────────────────────────────
-function LogResultModal({ profileId, onClose, onLogged }: { profileId: string; onClose: () => void; onLogged: () => void }) {
-  const [search,    setSearch]    = useState('')
-  const [options,   setOptions]   = useState<any[]>([])
-  const [opponent,  setOpponent]  = useState<any|null>(null)
-  const [result,    setResult]    = useState<'win'|'loss'|'draw'>('win')
-  const [score,     setScore]     = useState('')
-  const [playedAt,  setPlayedAt]  = useState(() => new Date().toISOString().slice(0,10))
-  const [saving,    setSaving]    = useState(false)
-  const [error,     setError]     = useState('')
-
-  useEffect(() => {
-    if (!search.trim() || opponent) { setOptions([]); return }
-    const t = setTimeout(() => {
-      fetch(`${BACKEND}/sparring/profiles?search=${encodeURIComponent(search.trim())}&limit=6`)
-        .then(r => r.ok ? r.json() : null)
-        .then(d => setOptions((d?.profiles ?? []).filter((p:any) => p.id !== profileId)))
-        .catch(() => {})
-    }, 250)
-    return () => clearTimeout(t)
-  }, [search, opponent, profileId])
-
-  async function submit() {
-    if (!opponent) { setError('Pick an opponent'); return }
-    setSaving(true); setError('')
-    try {
-      const winner = result === 'win' ? profileId : result === 'loss' ? opponent.id : 'draw'
-      const res = await authFetch(`${BACKEND}/match-history`, {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({
-          player1_profile_id: profileId,
-          player2_profile_id: opponent.id,
-          winner_profile_id:  winner,
-          score:      score.trim() || undefined,
-          played_at:  playedAt,
-        }),
-      })
-      if (!res.ok) throw new Error('Failed to log result')
-      onLogged()
-      onClose()
-    } catch (e:any) { setError(e.message ?? 'Something went wrong') }
-    finally { setSaving(false) }
-  }
-
-  const inp: React.CSSProperties = {
-    width:'100%', background:'var(--sr-input)', border:'1px solid var(--sr-border)', borderRadius:8,
-    color:'var(--sr-text)', fontSize:14, padding:'11px 13px', outline:'none', boxSizing:'border-box', fontFamily:'inherit',
-  }
-  const lbl: React.CSSProperties = {
-    color:'var(--sr-muted)', fontSize:11, fontWeight:700, textTransform:'uppercase', letterSpacing:0.6, display:'block', marginBottom:6,
-  }
-
-  return (
-    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.88)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:200, padding:16 }}
-      onClick={e => { if (e.target===e.currentTarget) onClose() }}>
-      <div style={{ background:'var(--sr-card)', border:'1px solid var(--sr-border)', borderRadius:14, padding:24, maxWidth:440, width:'100%', maxHeight:'90vh', overflowY:'auto' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
-          <p style={{ color:'var(--sr-text)', fontWeight:800, fontSize:16, margin:0 }}>Log a Result</p>
-          <button onClick={onClose} style={{ background:'none', border:'none', color:'var(--sr-muted)', fontSize:22, cursor:'pointer', lineHeight:1, padding:4 }}>×</button>
-        </div>
-
-        <div style={{ marginBottom:14 }}>
-          <label style={lbl}>Opponent</label>
-          {opponent ? (
-            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', background:'var(--sr-input)', border:'1px solid var(--sr-border)', borderRadius:8, padding:'10px 12px' }}>
-              <span style={{ color:'var(--sr-text)', fontWeight:700, fontSize:14 }}>{opponent.name}</span>
-              <button onClick={() => { setOpponent(null); setSearch('') }} style={{ background:'none', border:'none', color:'var(--sr-muted)', cursor:'pointer', fontSize:13 }}>Change</button>
-            </div>
-          ) : (
-            <>
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name…" style={inp} />
-              {options.length > 0 && (
-                <div style={{ marginTop:6, border:'1px solid var(--sr-border)', borderRadius:8, overflow:'hidden' }}>
-                  {options.map(o => (
-                    <button key={o.id} onClick={() => { setOpponent(o); setOptions([]) }}
-                      style={{ display:'block', width:'100%', textAlign:'left', background:'var(--sr-input)', border:'none', borderBottom:'1px solid var(--sr-border)', color:'var(--sr-text)', fontSize:13, fontWeight:600, padding:'9px 12px', cursor:'pointer' }}>
-                      {o.name} {o.city ? `· ${o.city}` : ''}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        <div style={{ marginBottom:14 }}>
-          <label style={lbl}>Result</label>
-          <div style={{ display:'flex', gap:8 }}>
-            {(['win','loss','draw'] as const).map(opt => (
-              <button key={opt} onClick={() => setResult(opt)}
-                style={{ flex:1, background:result===opt ? 'var(--sr-accent)' : 'var(--sr-input)', border:`1px solid ${result===opt ? 'var(--sr-accent)' : 'var(--sr-border)'}`, borderRadius:8, color:result===opt ? 'var(--sr-on-acc)' : 'var(--sr-text-2)', fontWeight:700, fontSize:13, padding:'10px 8px', cursor:'pointer', textTransform:'capitalize' }}>
-                {opt}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom:14 }}>
-          <label style={lbl}>Score (optional)</label>
-          <input value={score} onChange={e => setScore(e.target.value)} placeholder="6-4, 3-6, 10-8" style={inp} />
-        </div>
-
-        <div style={{ marginBottom:20 }}>
-          <label style={lbl}>Date</label>
-          <input type="date" value={playedAt} onChange={e => setPlayedAt(e.target.value)} style={inp} />
-        </div>
-
-        {error && <p style={{ color:'#f87171', fontSize:13, margin:'0 0 12px' }}>{error}</p>}
-
-        <button onClick={submit} disabled={saving || !opponent}
-          style={{ width:'100%', background: saving || !opponent ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--accent)', border:'none', borderRadius:10, color:'#000', fontWeight:800, fontSize:15, padding:14, cursor: saving || !opponent ? 'not-allowed' : 'pointer', minHeight:48 }}>
-          {saving ? 'Saving…' : 'Log Result'}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ─── Match History tab ────────────────────────────────────────────────────────
-function MatchHistoryTab({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
-  const [data, setData] = useState<{ matches: any[]; wins: number; losses: number; draws: number } | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [showLog, setShowLog] = useState(false)
-
-  const refresh = useCallback(() => {
-    setLoading(true)
-    fetch(`${BACKEND}/match-history?profile_id=${profileId}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => setData(d))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [profileId])
-
-  useEffect(() => { refresh() }, [refresh])
-
-  if (loading) return <p style={{ color:'var(--sr-muted)', textAlign:'center', padding:'40px 0', fontSize:14 }}>Loading…</p>
-
-  const matches = data?.matches ?? []
-
-  return (
-    <div>
-      <div style={{ display:'flex', gap:10, marginBottom: isOwn ? 14 : 24 }}>
-        {[
-          { label:'Wins',   val: data?.wins   ?? 0, color:'var(--accent)' },
-          { label:'Losses', val: data?.losses ?? 0, color:'#f87171' },
-          { label:'Draws',  val: data?.draws  ?? 0, color:'var(--sr-muted)' },
-        ].map(s => (
-          <div key={s.label} style={{ flex:1, background:'var(--sr-card)', border:'1px solid var(--sr-border)', borderRadius:10, padding:'14px 12px', textAlign:'center' }}>
-            <p style={{ color:s.color, fontSize:28, fontWeight:900, margin:'0 0 2px', letterSpacing:-1 }}>{s.val}</p>
-            <p style={{ color:'var(--sr-muted)', fontSize:11, fontWeight:700, margin:0, textTransform:'uppercase', letterSpacing:0.5 }}>{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {isOwn && (
-        <button onClick={() => setShowLog(true)}
-          style={{ ...primaryButtonStyle({ compact:true }), width:'100%', marginBottom:24 }}>
-          + Log a Result
-        </button>
-      )}
-
-      {showLog && (
-        <LogResultModal profileId={profileId} onClose={() => setShowLog(false)} onLogged={refresh} />
-      )}
-
-      {matches.length === 0 ? (
-        <div style={{ textAlign:'center', padding:'40px 0' }}>
-          <p style={{ fontSize:36, margin:'0 0 10px' }}>🎾</p>
-          <p style={{ color:'var(--sr-text)', fontWeight:800, fontSize:15, margin:'0 0 6px' }}>No matches logged yet</p>
-          <p style={{ color:'var(--sr-muted)', fontSize:13, margin:0 }}>Log a match result after playing to track your record.</p>
-        </div>
-      ) : (
-        <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
-          {matches.map((m: any) => {
-            const opp = m.opponent ?? {}
-            const resultColor = m.result === 'win' ? 'var(--accent)' : m.result === 'loss' ? '#f87171' : 'var(--sr-muted)'
-            const resultLabel = m.result === 'win' ? 'W' : m.result === 'loss' ? 'L' : 'D'
-            return (
-              <div key={m.id} style={{ background:'var(--sr-card)', border:'1px solid var(--sr-border)', borderRadius:12, padding:'12px 14px', display:'flex', alignItems:'center', gap:12 }}>
-                <div style={{ width:36, height:36, borderRadius:8, background:`${resultColor}18`, border:`1px solid ${resultColor}44`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-                  <span style={{ color:resultColor, fontSize:16, fontWeight:900 }}>{resultLabel}</span>
-                </div>
-                <div style={{ width:36, height:36, borderRadius:'50%', flexShrink:0, background: opp.photo_url ? `url(${opp.photo_url}) center/cover no-repeat` : 'var(--sr-accent)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:900, color:'var(--sr-on-acc)', overflow:'hidden' }}>
-                  {!opp.photo_url && (opp.name ?? '?')[0]?.toUpperCase()}
-                </div>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <p style={{ color:'var(--sr-text)', fontWeight:800, fontSize:14, margin:'0 0 1px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                    {opp.name
-                      ? <Link href={`/sparring/${opp.id}`} style={{ color:'var(--sr-text)', textDecoration:'none' }}>{opp.name}</Link>
-                      : 'Unknown opponent'}
-                  </p>
-                  <p style={{ color:'var(--sr-muted)', fontSize:11, margin:0 }}>
-                    {m.score ? `${m.score} · ` : ''}
-                    {m.played_at ? new Date(m.played_at).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : ''}
-                    {m.format ? ` · ${m.format}` : ''}
-                  </p>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ─── Coach Inquiry modal ──────────────────────────────────────────────────────
 function CoachInquiryModal({ profile, onClose }: { profile: Profile; onClose: () => void }) {
   const [cName,   setCName]   = useState('')
@@ -1539,6 +1334,7 @@ export default function SparringProfilePage() {
           </div>
 
           {/* Overview */}
+          {isOwn && activeTab !== 'history' && <MatchInbox profileId={id} />}
           {activeTab==='overview' && (
             <div>
               {/* H2H panel — only when viewing someone you've played */}
@@ -1611,7 +1407,7 @@ export default function SparringProfilePage() {
           )}
 
           {/* History */}
-          {activeTab==='history' && <MatchHistoryTab profileId={id} isOwn={isOwn} />}
+          {activeTab==='history' && <MatchCenter profileId={id} isOwn={isOwn} />}
 
           {/* Partners */}
           {activeTab==='partners' && <PartnersTab profileId={id} />}

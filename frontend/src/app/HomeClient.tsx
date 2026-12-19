@@ -49,6 +49,10 @@ export default function HomeClient() {
         ))}
       </div>
 
+      <p className="mt-3 text-[13.5px]">
+        <Link href="/leaderboard" style={{ color: 'var(--accent)', fontWeight: 700 }}>🏆 City leaderboard — see the top-rated players →</Link>
+      </p>
+
       {/* ── How it works ── */}
       <p className="text-[11px] font-black uppercase tracking-widest mt-10 mb-4" style={eyebrow}>How it works</p>
       <div className="space-y-3">

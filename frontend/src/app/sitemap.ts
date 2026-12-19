@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/guides/find-a-tennis-partner`,  lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/guides/choose-a-tennis-coach`,   lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/guides/tennis-levels-explained`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${SITE}/leaderboard`,                   lastModified: now, changeFrequency: 'daily',   priority: 0.6 },
     { url: `${SITE}/privacy`,     lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${SITE}/terms`,       lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
   ]

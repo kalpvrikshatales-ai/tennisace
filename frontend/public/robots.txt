@@ -8,6 +8,8 @@ Disallow: /sparring/chat/
 Disallow: /sparring/create
 Disallow: /sparring/login
 Disallow: /sparring/edit/
+Allow: /api/scorecard/
 Disallow: /api/
+Disallow: /m/
 
 Sitemap: https://www.tennisace.live/sitemap.xml
