@@ -1,5 +1,7 @@
 'use client'
 
+import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -46,6 +48,7 @@ export default function SparringLoginPage() {
       const vData = await vRes.json()
       if (!vData.verified) { setOtpErr(vData.error ?? 'Invalid code. Try again.'); return }
 
+      saveSessionToken(vData.token)
       const em   = email.trim().toLowerCase()
       const pRes = await fetch(`${BACKEND}/sparring/profiles/by-email?email=${encodeURIComponent(em)}`)
 

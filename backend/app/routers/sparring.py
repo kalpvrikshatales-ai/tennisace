@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from typing import Optional
 from pydantic import BaseModel
 import uuid
@@ -7,6 +7,7 @@ import os
 import httpx
 import resend
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.auth import caller_email, require_owner
 
 resend.api_key = os.getenv("RESEND_API_KEY", "")
 FROM = "TennisAce <noreply@tennisace.live>"
@@ -198,7 +199,11 @@ async def get_profile(profile_id: str):
 # ── POST /sparring/profiles ───────────────────────────────────────────────────
 
 @router.post("/profiles", status_code=201)
-async def create_profile(body: dict):
+async def create_profile(body: dict, authorization: str = Header(default="")):
+    # A profile can only be created for an email the caller has actually verified.
+    verified = await caller_email(authorization)
+    if (body.get("email") or "").lower() != verified:
+        raise HTTPException(403, "Email does not match your verified sign-in")
     availability: list = body.pop("availability", [])
 
     profile_type = body.get("profile_type") or body.get("role") or "player"
@@ -284,14 +289,17 @@ async def create_profile(body: dict):
 # ── PUT /sparring/profiles/{id} ───────────────────────────────────────────────
 
 @router.put("/profiles/{profile_id}")
-async def update_profile(profile_id: str, body: dict):
+async def update_profile(profile_id: str, body: dict, authorization: str = Header(default="")):
+    await require_owner(profile_id, authorization)
     availability: list = body.pop("availability", None)
+    # identity fields can never be changed through this endpoint
+    body.pop("email", None); body.pop("email_verified", None)
 
     update_fields = {k: v for k, v in body.items()
                      if k in ("name", "photo_url", "cover_url", "video_url", "city", "country", "level",
                               "surface", "play_type", "bio", "role",
                               "favorite_players", "coaching_level", "coaching_fee",
-                              "email", "email_verified", "phone",
+                              "phone",
                               "dominant_hand", "backhand", "play_style", "years_playing",
                               "coaching_format", "years_coaching", "certifications",
                               "languages", "academy", "rate_from", "rate_to")}

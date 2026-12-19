@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { authHeaders, handleAuthFailure } from '@/lib/session'
+
+const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 
 const BUCKET = 'sparring-photos'
 const MAX_VIDEO_MB = 50
@@ -56,25 +59,33 @@ export default function MediaGallery({ profileId, isOwn }: { profileId: string; 
 
         const body: Blob = isImage ? await compressImage(file) : file
         const ext = isImage ? 'jpg' : (file.name.split('.').pop() || 'mp4').toLowerCase()
-        const path = `media/${profileId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
-        const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, body, {
-          contentType: isImage ? 'image/jpeg' : file.type, cacheControl: '31536000',
+        const sres = await fetch(`${BACKEND}/media/sign`, {
+          method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ profile_id: profileId, kind: 'media', ext }),
+        })
+        if (handleAuthFailure(sres.status)) return
+        if (!sres.ok) { setError('Could not start upload. Please try again.'); continue }
+        const sign = await sres.json()
+        const { error: upErr } = await supabase.storage.from(BUCKET).uploadToSignedUrl(sign.path, sign.token, body, {
+          contentType: isImage ? 'image/jpeg' : file.type,
         })
         if (upErr) { setError(upErr.message); continue }
-        const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
-        const { error: dbErr } = await supabase.from('profile_media')
-          .insert({ profile_id: profileId, kind: isVideo ? 'video' : 'image', url, path })
-        if (dbErr) { setError(dbErr.message); await supabase.storage.from(BUCKET).remove([path]) }
+        const mres = await fetch(`${BACKEND}/media`, {
+          method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ profile_id: profileId, kind: isVideo ? 'video' : 'image', path: sign.path }),
+        })
+        if (!mres.ok) setError((await mres.json().catch(() => null))?.detail || 'Could not save upload')
       }
       await load()
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
   async function remove(m: Media) {
-    if (!supabase || !confirm('Delete this from your profile?')) return
+    if (!confirm('Delete this from your profile?')) return
     setItems(prev => prev.filter(x => x.id !== m.id)); setOpen(null)
-    await supabase.from('profile_media').delete().eq('id', m.id)
-    await supabase.storage.from(BUCKET).remove([m.path])
+    const r = await fetch(`${BACKEND}/media/${m.id}`, { method: 'DELETE', headers: await authHeaders() })
+    if (handleAuthFailure(r.status)) return
+    if (!r.ok) load()
   }
 
   if (loading) return null

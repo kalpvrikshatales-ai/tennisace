@@ -1,5 +1,7 @@
 'use client'
 
+import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -310,7 +312,7 @@ export default function CreateSparringPage() {
     try {
       const res  = await fetch('/api/sparring/verify-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase(), otp }) })
       const data = await res.json()
-      if (data.verified) { setEmailVerified(true); setOtpError('') }
+      if (data.verified) { saveSessionToken(data.token); setEmailVerified(true); setOtpError('') }
       else { setOtpError(data.error ?? 'Invalid code. Try again.') }
     } catch { setOtpError('Network error.') }
     finally { setVerifying(false) }
@@ -339,7 +341,7 @@ export default function CreateSparringPage() {
 
       const isCoach = profileType === 'coach'
       const res = await fetch(`${BACKEND}/sparring/profiles`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           name: name.trim(), city: city.trim(), country: country.trim(),
           bio: bio.trim() || undefined,

@@ -1,5 +1,7 @@
 'use client'
 
+import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -195,9 +197,10 @@ export default function EditSparringPage() {
       if (photo_url) body.photo_url = photo_url
 
       const res = await fetch(`${BACKEND}/sparring/profiles/${id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(body),
       })
+      if (handleAuthFailure(res.status)) return
 
       if (!res.ok) { const d = await res.json(); throw new Error(d.detail ?? 'Failed to save') }
       router.push(`/sparring/${id}`)

@@ -1,5 +1,7 @@
 'use client'
 
+import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -1138,10 +1140,12 @@ export default function SparringProfilePage() {
     const next = !isFollowing
     setIsFollowing(next)
     try {
-      await fetch(`${BACKEND}/social/${next ? 'follow' : 'unfollow'}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const fr = await fetch(`${BACKEND}/social/${next ? 'follow' : 'unfollow'}`, {
+        method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ follower_id: ownProfileId, following_id: id }),
       })
+      if (handleAuthFailure(fr.status)) return
+      if (!fr.ok) setIsFollowing(!next)
       refreshFollowCounts()
     } catch { setIsFollowing(!next) }
     finally { setFollowBusy(false) }
@@ -1178,9 +1182,10 @@ export default function SparringProfilePage() {
         ? { surface: Array.isArray(value) ? value : [] }
         : { [field.key]: value }
       const res = await fetch(`${BACKEND}/sparring/profiles/${id}`, {
-        method:'PUT', headers:{'Content-Type':'application/json'},
+        method:'PUT', headers: await authHeaders({'Content-Type':'application/json'}),
         body: JSON.stringify(body),
       })
+      if (handleAuthFailure(res.status)) return
       if (res.ok) { setProfile(await res.json()); setEditField(null) }
     } catch {} finally { setSavingField(false) }
   }
@@ -1191,15 +1196,19 @@ export default function SparringProfilePage() {
     setUploading(type)
     setUploadError(null)
     try {
-      const ext      = file.name.split('.').pop() ?? 'jpg'
-      const filename = `${Date.now()}.${ext}`
-      const path     = type === 'cover' ? `covers/${id}/${filename}` : `avatars/${id}/${filename}`
-      const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { upsert: true })
+      const ext = (file.name.split('.').pop() ?? 'jpg').toLowerCase()
+      const sres = await fetch(`${BACKEND}/media/sign`, {
+        method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ profile_id: id, kind: type, ext }),
+      })
+      if (handleAuthFailure(sres.status)) return
+      if (!sres.ok) throw new Error('Could not start upload')
+      const sign = await sres.json()
+      const { error: upErr } = await supabase.storage.from(BUCKET).uploadToSignedUrl(sign.path, sign.token, file)
       if (upErr) throw new Error(upErr.message)
-      const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
-      if (!data?.publicUrl) throw new Error('Could not get public URL')
+      const data = { publicUrl: sign.public_url }
       const res = await fetch(`${BACKEND}/sparring/profiles/${id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(type === 'cover' ? { cover_url: data.publicUrl } : { photo_url: data.publicUrl }),
       })
       if (!res.ok) throw new Error('Failed to save photo URL')

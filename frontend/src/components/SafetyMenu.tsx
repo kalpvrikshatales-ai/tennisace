@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { authHeaders, handleAuthFailure } from '@/lib/session'
 
 const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 const REASONS: [string, string][] = [
@@ -43,9 +44,10 @@ export default function SafetyMenu({ targetId, ownId, onBlocked }: Props) {
     setBusy(true)
     try {
       const r = await fetch(`${BACKEND}/safety/block`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ blocker_id: ownId, blocked_id: targetId }),
       })
+      if (handleAuthFailure(r.status)) return
       if (!r.ok) throw new Error()
       setMsg('Blocked.'); setView('done'); onBlocked?.()
     } catch { setMsg('Could not block. Please try again.') }

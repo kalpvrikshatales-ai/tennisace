@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 import httpx
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.auth import require_owner
 
 router = APIRouter()
 BASE = f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else ""
@@ -20,13 +21,14 @@ async def _get(table: str, params: dict) -> list:
 # ── POST /social/follow ───────────────────────────────────────────────────────
 
 @router.post("/follow", status_code=201)
-async def follow(body: dict):
+async def follow(body: dict, authorization: str = Header(default="")):
     follower_id  = body.get("follower_id")
     following_id = body.get("following_id")
     if not follower_id or not following_id:
         raise HTTPException(422, "follower_id and following_id are required")
     if follower_id == following_id:
         raise HTTPException(422, "Cannot follow yourself")
+    await require_owner(follower_id, authorization)
     if not _ready():
         raise HTTPException(503, "Database unavailable")
 
@@ -45,11 +47,12 @@ async def follow(body: dict):
 # ── POST /social/unfollow ─────────────────────────────────────────────────────
 
 @router.post("/unfollow")
-async def unfollow(body: dict):
+async def unfollow(body: dict, authorization: str = Header(default="")):
     follower_id  = body.get("follower_id")
     following_id = body.get("following_id")
     if not follower_id or not following_id:
         raise HTTPException(422, "follower_id and following_id are required")
+    await require_owner(follower_id, authorization)
     if not _ready():
         raise HTTPException(503, "Database unavailable")
 

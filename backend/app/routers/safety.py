@@ -1,6 +1,7 @@
 """Safety: report, block, and verified account deletion (Google Play UGC policy)."""
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query
+from app.services.auth import require_owner
 from app.services.db import _headers, _ready, SUPABASE_URL
 
 router = APIRouter()
@@ -46,11 +47,12 @@ async def report(body: dict):
 # ── Block / unblock ──────────────────────────────────────────────────────────
 
 @router.post("/block", status_code=201)
-async def block(body: dict):
+async def block(body: dict, authorization: str = Header(default="")):
     _need_db()
     blocker, blocked = body.get("blocker_id"), body.get("blocked_id")
     if not blocker or not blocked or blocker == blocked:
         raise HTTPException(422, "blocker_id and a different blocked_id are required")
+    await require_owner(blocker, authorization)
     async with httpx.AsyncClient() as c:
         r = await c.post(
             f"{BASE}/blocks",
@@ -67,11 +69,12 @@ async def block(body: dict):
 
 
 @router.post("/unblock")
-async def unblock(body: dict):
+async def unblock(body: dict, authorization: str = Header(default="")):
     _need_db()
     blocker, blocked = body.get("blocker_id"), body.get("blocked_id")
     if not blocker or not blocked:
         raise HTTPException(422, "blocker_id and blocked_id are required")
+    await require_owner(blocker, authorization)
     async with httpx.AsyncClient() as c:
         await c.delete(f"{BASE}/blocks", headers=_headers(),
                        params={"blocker_id": f"eq.{blocker}", "blocked_id": f"eq.{blocked}"}, timeout=10)

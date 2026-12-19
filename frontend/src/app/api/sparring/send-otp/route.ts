@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
+import { randomInt } from 'crypto'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -10,7 +11,7 @@ const supabase = createClient(
 )
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString()
+  return randomInt(100000, 1000000).toString()
 }
 
 export async function POST(req: NextRequest) {

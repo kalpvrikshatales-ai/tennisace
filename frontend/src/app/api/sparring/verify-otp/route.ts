@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { createHash, createHmac } from 'crypto'
+
+// Same format/key as backend/app/services/auth.py — verified there with no extra secret to manage.
+function mintToken(email: string, days = 60): string {
+  const key = createHash('sha256').update('tennisace-session|' + process.env.SUPABASE_SERVICE_ROLE_KEY!).digest()
+  const payload = Buffer.from(JSON.stringify({ email: email.toLowerCase(), exp: Math.floor(Date.now() / 1000) + days * 86400 })).toString('base64url')
+  const sig = createHmac('sha256', key).update(`ta1.${payload}`).digest('hex')
+  return `ta1.${payload}.${sig}`
+}
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -43,7 +52,7 @@ export async function POST(req: NextRequest) {
       .update({ used: true })
       .eq('id', row.id)
 
-    return NextResponse.json({ verified: true })
+    return NextResponse.json({ verified: true, token: mintToken(email) })
   } catch (e) {
     console.error('verify-otp error:', e)
     return NextResponse.json({ verified: false, error: 'Internal server error' }, { status: 500 })
