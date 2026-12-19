@@ -127,7 +127,7 @@ export default function PrivacyPage() {
 
       <H2>10. Children</H2>
       <P>
-        TennisAce is not intended for users under 16 years of age. We do not knowingly collect personal data from children. If you believe a child has submitted data to us, contact us and we will delete it promptly.
+        TennisAce is not intended for users under 18 years of age. We do not knowingly collect personal data from children. If you believe a child has submitted data to us, contact us and we will delete it promptly.
       </P>
 
       <H2>11. Changes to This Policy</H2>

@@ -40,7 +40,7 @@ async function fetchProfiles(params: Record<string, string>): Promise<any[]> {
 export default async function SparringPage({
   searchParams,
 }: {
-  searchParams: { city?: string; level?: string; surface?: string; day?: string; time?: string }
+  searchParams: { city?: string; level?: string; surface?: string; day?: string; time?: string; tab?: string }
 }) {
   const profiles = await fetchProfiles({
     city:    searchParams.city    ?? '',
@@ -50,5 +50,6 @@ export default async function SparringPage({
     time:    searchParams.time    ?? '',
   })
 
-  return <SparringDiscover initialProfiles={profiles} />
+  const tab = searchParams.tab === 'coaches' || searchParams.tab === 'play' ? searchParams.tab : 'players'
+  return <SparringDiscover initialProfiles={profiles} initialTab={tab} />
 }

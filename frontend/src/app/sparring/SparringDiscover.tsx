@@ -310,12 +310,12 @@ function Section({ title, profiles, ownAvailability }: {
 
 type Tab = 'players' | 'coaches' | 'play'
 
-export default function SparringDiscover({ initialProfiles }: { initialProfiles: any[] }) {
+export default function SparringDiscover({ initialProfiles, initialTab = 'players' }: { initialProfiles: any[]; initialTab?: Tab }) {
   const { user, profile } = useAuth()
   const [ownId,           setOwnId]           = useState<string | null>(null)
   const [ownAvailability, setOwnAvailability] = useState<Set<string>>(new Set())
   const [cityLine,        setCityLine]        = useState<{ count: number; city: string } | null>(null)
-  const [activeTab,       setActiveTab]       = useState<Tab>('players')
+  const [activeTab,       setActiveTab]       = useState<Tab>(initialTab)
   const [playRequests,    setPlayRequests]    = useState<PlayRequest[]>([])
   const [playLoading,     setPlayLoading]     = useState(false)
   const [ownCity,         setOwnCity]         = useState('')
