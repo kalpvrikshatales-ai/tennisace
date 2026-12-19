@@ -47,9 +47,9 @@ Keywords this text covers: tennis partner, find a tennis partner near me, tennis
 ## Graphics (in this folder)
 - App icon 512×512: icon-512.png
 - Feature graphic 1024×500: feature-graphic-1024x500.png
-- Phone screenshots (1080×1920): screenshots/01-home.png is ready.
-  02-discover.png and 03-community.png currently show EMPTY states ("0 founding members") —
-  retake them once there are real profiles (re-run the screenshot script), then upload 4–8 screenshots.
+- Phone screenshots (1080×1920), taken from the live homepage, in screenshots/:
+  01-home, 02-get-started, 03-example-profile, 04-safety. Upload all four (Play needs at least 2).
+  Retake later with real profiles in Discover for a stronger set (6–8 is ideal).
 
 ## Content rating (IARC questionnaire answers)
 - Category: Social networking / Communication
