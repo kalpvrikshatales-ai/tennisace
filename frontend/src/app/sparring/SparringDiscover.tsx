@@ -322,6 +322,16 @@ export default function SparringDiscover({ initialProfiles }: { initialProfiles:
 
   useEffect(() => { setOwnId(localStorage.getItem('sparring_profile_id')) }, [])
 
+  // People the viewer blocked, or who blocked them, never show up in Discover.
+  const [hiddenIds, setHiddenIds] = useState<string[]>([])
+  useEffect(() => {
+    if (!ownId) return
+    fetch(`${BACKEND}/safety/blocked/${ownId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => d?.hidden && setHiddenIds(d.hidden))
+      .catch(() => {})
+  }, [ownId])
+
   useEffect(() => {
     const id = localStorage.getItem('sparring_profile_id')
     if (!id) return
@@ -386,7 +396,8 @@ export default function SparringDiscover({ initialProfiles }: { initialProfiles:
   const avatarUrl   = user?.user_metadata?.avatar_url
   const initials    = displayName.slice(0, 2).toUpperCase()
 
-  const profiles = ownId ? initialProfiles.filter(p => p.id !== ownId) : initialProfiles
+  const profiles = (ownId ? initialProfiles.filter(p => p.id !== ownId) : initialProfiles)
+    .filter(p => !hiddenIds.includes(p.id))
   const now          = Date.now()
   const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000
   const userCity     = (profile?.city || '').toLowerCase().trim()

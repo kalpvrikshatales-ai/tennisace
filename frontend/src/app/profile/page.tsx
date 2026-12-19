@@ -297,6 +297,9 @@ export default function ProfilePage() {
         )}
       </div>
 
+      <div style={{ maxWidth: 640, margin: '32px auto 0', padding: '0 16px', textAlign: 'center' }}>
+        <Link href="/delete-account" style={{ color: 'var(--text-2)', fontSize: 12, textDecoration: 'underline' }}>Delete account</Link>
+      </div>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   )

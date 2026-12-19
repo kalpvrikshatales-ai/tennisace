@@ -6,6 +6,8 @@ import { useParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { supabase } from '@/lib/supabase'
 import SparringShell from '../SparringShell'
+import MediaGallery from '@/components/MediaGallery'
+import SafetyMenu from '@/components/SafetyMenu'
 import CityPicker from '@/components/CityPicker'
 import { primaryButtonStyle, IconRing } from '@/components/CardKit'
 
@@ -1352,6 +1354,7 @@ export default function SparringProfilePage() {
                   >
                     {isFollowing ? 'Following' : '+ Follow'}
                   </button>
+                  <SafetyMenu targetId={id} ownId={ownProfileId} onBlocked={() => router.push('/sparring')} />
                   {(profile as any).profile_type === 'coach' ? (
                     <button
                       className="rtp-btn"
@@ -1578,6 +1581,8 @@ export default function SparringProfilePage() {
                   </div>
                 )
               })()}
+
+              <MediaGallery profileId={id} isOwn={isOwn} />
 
               <VideoSection videoUrl={(profile as any).video_url} isOwn={isOwn} onEdit={() => setEditField(VIDEO_FIELD)} />
 

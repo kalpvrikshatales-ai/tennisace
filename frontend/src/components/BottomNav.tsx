@@ -47,7 +47,7 @@ export default function BottomNav() {
   if (pathname === '/sparring' || pathname.startsWith('/sparring/')) return null
 
   const isHome     = pathname === '/'
-  const isSparring = false
+  const isSparring = pathname === '/sparring' || pathname.startsWith('/sparring/')
   const isPlay     = pathname === '/play'
   const isCommunity= pathname === '/community' || pathname.startsWith('/community/')
   const isProfile  = pathname === '/profile' || pathname === '/auth/login'
