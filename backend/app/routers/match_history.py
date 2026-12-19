@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from typing import Optional
 from datetime import date
 import httpx
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.auth import require_owner
 
 router = APIRouter()
 BASE = f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else ""
@@ -38,11 +39,12 @@ async def _post(table: str, body: dict) -> dict:
 # ── POST /match-history ───────────────────────────────────────────────────────
 
 @router.post("", status_code=201)
-async def log_match(body: dict):
+async def log_match(body: dict, authorization: str = Header("")):
     p1 = body.get("player1_profile_id")
     p2 = body.get("player2_profile_id")
     if not p1 or not p2:
         raise HTTPException(422, "player1_profile_id and player2_profile_id are required")
+    await require_owner(p1, authorization)  # you can only log matches you played in as player 1
     if p1 == p2:
         raise HTTPException(422, "Players must be different")
 

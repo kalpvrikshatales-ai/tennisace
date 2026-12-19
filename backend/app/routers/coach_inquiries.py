@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 import httpx
 import resend
 import os
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.auth import require_owner
 
 resend.api_key = os.getenv("RESEND_API_KEY", "")
 FROM_ADDR = "TennisAce <noreply@tennisace.live>"
@@ -125,7 +126,9 @@ async def submit_inquiry(body: dict):
 # ── GET /coach-inquiries?coach_profile_id={id} ───────────────────────────────
 
 @router.get("")
-async def get_coach_inquiries(coach_profile_id: str = Query(...)):
+async def get_coach_inquiries(coach_profile_id: str = Query(...), authorization: str = Header("")):
+    # inquiries contain other people's emails/phones: only the coach may read them
+    await require_owner(coach_profile_id, authorization)
     rows = await _get("coach_inquiries", {
         "coach_profile_id": f"eq.{coach_profile_id}",
         "select":           "*",

@@ -1,5 +1,7 @@
 'use client'
 
+import { authFetch } from '@/lib/session'
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { Suspense, useEffect, useState } from 'react'
@@ -369,7 +371,7 @@ export default function SparringDiscover({ initialProfiles, initialTab = 'player
   async function handleJoin(id: string) {
     if (!ownId) return null
     try {
-      const r = await fetch(`${BACKEND}/play-requests/${id}/join`, {
+      const r = await authFetch(`${BACKEND}/play-requests/${id}/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile_id: ownId }),
@@ -387,7 +389,7 @@ export default function SparringDiscover({ initialProfiles, initialTab = 'player
   async function handleCancel(id: string) {
     if (!ownId) return
     try {
-      await fetch(`${BACKEND}/play-requests/${id}?profile_id=${ownId}`, { method: 'DELETE' })
+      await authFetch(`${BACKEND}/play-requests/${id}?profile_id=${ownId}`, { method: 'DELETE' })
       setPlayRequests(prev => prev.filter(r => r.id !== id))
     } catch {}
   }

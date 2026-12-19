@@ -697,7 +697,7 @@ function LogResultModal({ profileId, onClose, onLogged }: { profileId: string; o
     setSaving(true); setError('')
     try {
       const winner = result === 'win' ? profileId : result === 'loss' ? opponent.id : 'draw'
-      const res = await fetch(`${BACKEND}/match-history`, {
+      const res = await authFetch(`${BACKEND}/match-history`, {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
           player1_profile_id: profileId,

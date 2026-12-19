@@ -1,5 +1,7 @@
 'use client'
 
+import { authFetch } from '@/lib/session'
+
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -96,7 +98,7 @@ function LogMatchModal({
     setSaving(true); setError('')
     try {
       const winnerVal = winner === 'me' ? myProfileId : winner === 'them' ? oid : 'draw'
-      const res = await fetch(`${BACKEND_URL}/match-history`, {
+      const res = await authFetch(`${BACKEND_URL}/match-history`, {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
           player1_profile_id: myProfileId,
@@ -416,7 +418,7 @@ export default function PlayClient() {
   async function handleJoin(id: string) {
     if (!ownProfileId) return null
     try {
-      const r = await fetch(`${BACKEND}/play-requests/${id}/join`, {
+      const r = await authFetch(`${BACKEND}/play-requests/${id}/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile_id: ownProfileId }),
@@ -435,7 +437,7 @@ export default function PlayClient() {
   async function handleCancel(id: string) {
     if (!ownProfileId) return
     try {
-      await fetch(`${BACKEND}/play-requests/${id}?profile_id=${ownProfileId}`, { method: 'DELETE' })
+      await authFetch(`${BACKEND}/play-requests/${id}?profile_id=${ownProfileId}`, { method: 'DELETE' })
       setRequests(prev => prev.filter(r => r.id !== id))
     } catch {}
   }
@@ -445,7 +447,7 @@ export default function PlayClient() {
     if (!ownProfileId) { window.location.href = '/sparring/create'; return }
     setSubmitting(true)
     try {
-      const r = await fetch(`${BACKEND}/play-requests`, {
+      const r = await authFetch(`${BACKEND}/play-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

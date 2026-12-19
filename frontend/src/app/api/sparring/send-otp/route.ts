@@ -22,6 +22,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Valid email is required' }, { status: 400 })
     }
 
+    // Email-bombing guard: max 5 codes per address per hour
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const { count: sent } = await supabase
+      .from('sparring_otps')
+      .select('id', { count: 'exact', head: true })
+      .eq('email', email)
+      .neq('otp', 'FAILED')
+      .gte('created_at', hourAgo)
+    if ((sent ?? 0) >= 5) {
+      return NextResponse.json({ error: 'Too many codes requested. Please try again in an hour.' }, { status: 429 })
+    }
+
     const otp        = generateOtp()
     const expires_at = new Date(Date.now() + 10 * 60 * 1000).toISOString() // 10 min
 

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from typing import Optional
 import httpx
 import resend
 import os
 from datetime import datetime, date, timezone
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.auth import require_owner
 
 resend.api_key = os.getenv("RESEND_API_KEY", "")
 FROM_ADDR = "TennisAce <noreply@tennisace.live>"
@@ -122,12 +123,13 @@ async def list_play_requests(city: Optional[str] = Query(None)):
 # ── POST /play-requests ───────────────────────────────────────────────────────
 
 @router.post("", status_code=201)
-async def create_play_request(body: dict):
+async def create_play_request(body: dict, authorization: str = Header("")):
     profile_id = body.get("profile_id")
     req_date   = body.get("date")
 
     if not profile_id or not req_date:
         raise HTTPException(422, "profile_id and date are required")
+    await require_owner(profile_id, authorization)
 
     try:
         d = date.fromisoformat(str(req_date))
@@ -165,10 +167,11 @@ async def create_play_request(body: dict):
 # ── POST /play-requests/{id}/join ─────────────────────────────────────────────
 
 @router.post("/{request_id}/join", status_code=201)
-async def join_play_request(request_id: str, body: dict):
+async def join_play_request(request_id: str, body: dict, authorization: str = Header("")):
     joiner_id = body.get("profile_id")
     if not joiner_id:
         raise HTTPException(422, "profile_id is required")
+    await require_owner(joiner_id, authorization)
 
     req_rows = await _get("play_requests", {
         "id": f"eq.{request_id}", "select": "*", "limit": "1",
@@ -269,7 +272,8 @@ async def join_play_request(request_id: str, body: dict):
 # ── DELETE /play-requests/{id} ────────────────────────────────────────────────
 
 @router.delete("/{request_id}")
-async def cancel_play_request(request_id: str, profile_id: str = Query(...)):
+async def cancel_play_request(request_id: str, profile_id: str = Query(...), authorization: str = Header("")):
+    await require_owner(profile_id, authorization)
     req_rows = await _get("play_requests", {
         "id": f"eq.{request_id}", "select": "id,profile_id", "limit": "1",
     })

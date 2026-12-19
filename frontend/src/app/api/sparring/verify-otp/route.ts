@@ -23,6 +23,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ verified: false, error: 'Email and OTP are required' }, { status: 400 })
     }
 
+    // Brute-force guard: max 5 wrong guesses per email per 15 minutes (each failure leaves a marker row)
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString()
+    const { count: fails } = await supabase
+      .from('sparring_otps')
+      .select('id', { count: 'exact', head: true })
+      .eq('email', email)
+      .eq('otp', 'FAILED')
+      .gte('created_at', since)
+    if ((fails ?? 0) >= 5) {
+      return NextResponse.json({ verified: false, error: 'Too many attempts. Wait 15 minutes or request a new code later.' }, { status: 429 })
+    }
+
     const { data: rows, error } = await supabase
       .from('sparring_otps')
       .select('id, expires_at, used')
@@ -37,6 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!rows || rows.length === 0) {
+      await supabase.from('sparring_otps').insert({ email, otp: 'FAILED', expires_at: new Date().toISOString(), used: true })
       return NextResponse.json({ verified: false, error: 'Invalid or expired code' })
     }
 
