@@ -14,6 +14,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException, Query
 
 from app.services.auth import require_owner
+from app.services.cities import city_params
 from app.services.db import _headers, _ready, SUPABASE_URL
 from app.routers.push import notify_profile
 
@@ -525,7 +526,7 @@ async def stats(profile_id: str = Query(...), fmt: str = Query("singles", alias=
     me_p = (await _profiles([profile_id])).get(profile_id, {})
     rank = None
     if me_p.get("city") and mine["games"] > 0:
-        peers = await _get("sparring_profiles", {"city": f"ilike.{me_p['city']}", "select": "id", "limit": "1000"})
+        peers = await _get("sparring_profiles", {**city_params(me_p["city"]), "select": "id", "limit": "1000"})
         peer_ids = {p["id"] for p in peers}
         board = sorted([(pid, v["rating"]) for pid, v in ratings.items() if pid in peer_ids], key=lambda x: -x[1])
         rank = next((i + 1 for i, (pid, _) in enumerate(board) if pid == profile_id), None)
@@ -549,7 +550,7 @@ async def leaderboard(city: Optional[str] = Query(None), limit: int = Query(25, 
     if not ratings:
         return {"players": [], "format": fmt}
     if city:
-        peers = await _get("sparring_profiles", {"city": f"ilike.{city.strip()}", "select": "id,name,photo_url,city,level,handle", "limit": "1000"})
+        peers = await _get("sparring_profiles", {**city_params(city), "select": "id,name,photo_url,city,level,handle", "limit": "1000"})
         pool = {p["id"]: p for p in peers if p["id"] in ratings}
     else:
         top_ids = [k for k, _ in sorted(ratings.items(), key=lambda kv: -kv[1]["rating"])[:200]]

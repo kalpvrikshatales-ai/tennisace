@@ -4,7 +4,7 @@ import { SITE, BACKEND } from '@/lib/site'
 export const revalidate = 3600
 
 // Cities with a community page. New cities that have profiles are added automatically below.
-const CITIES = ['Bangalore', 'Dubai', 'Barcelona']
+const CITIES = ['Delhi', 'Bangalore', 'Dubai', 'Barcelona']
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()

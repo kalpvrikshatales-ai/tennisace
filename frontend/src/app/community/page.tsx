@@ -7,14 +7,25 @@ export const revalidate = 300
 export const metadata: Metadata = {
   alternates: { canonical: 'https://www.tennisace.live/community' },
   title: 'Tennis Communities — Find Partners & Coaches in Your City | TennisAce',
-  description: 'Join your city\'s tennis community on TennisAce. Find hitting partners, coaches and games near you in Bangalore, Dubai, Barcelona and more.',
+  description: 'Join your city\'s tennis community on TennisAce. Find hitting partners, coaches and games near you in Delhi, Bangalore, Dubai, Barcelona and more.',
   openGraph: {
     title: 'Tennis Communities — Find Partners & Coaches in Your City',
-    description: 'Find hitting partners, coaches and games near you — Bangalore, Dubai, Barcelona and growing.',
+    description: 'Find hitting partners, coaches and games near you — Delhi, Bangalore, Dubai, Barcelona and growing.',
   },
 }
 
 const CITIES = [
+  {
+    city:        'Delhi',
+    country:     'India',
+    flag:        '🇮🇳',
+    slug:        'Delhi',
+    tagline:     'Live now — Delhi NCR',
+    description: 'Delhi NCR is live. Find hitting partners and coaches across Delhi, Gurugram and Noida, join a founding ladder and be a founding member.',
+    featured:    true,
+    status:      'Live now',
+    statusColor: 'var(--accent)',
+  },
   {
     city:        'Bangalore',
     country:     'India',
@@ -22,7 +33,7 @@ const CITIES = [
     slug:        'Bangalore',
     tagline:     'Live now — find partners and coaches',
     description: 'Bangalore is live. Find hitting partners, coaches and weekend games near you, and be a founding member.',
-    featured:    true,
+    featured:    false,
     status:      'Live now',
     statusColor: 'var(--accent)',
   },

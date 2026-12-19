@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-const CITIES = ['Bangalore', 'Dubai', 'Barcelona']
+const CITIES = ['Delhi', 'Bangalore', 'Dubai', 'Barcelona']
 
 const FAQ = [
   { q: 'How do I find a tennis partner near me?',
@@ -10,7 +10,7 @@ const FAQ = [
   { q: 'Can I find a tennis coach on TennisAce?',
     a: 'Yes. Coaches list their profile, level, location and availability so players nearby can find and contact them.' },
   { q: 'Which cities is TennisAce available in?',
-    a: 'TennisAce is live in Bangalore, Dubai and Barcelona and growing. If your city is not listed yet, join the waitlist and we will let you know when we arrive.' },
+    a: 'TennisAce is live in Delhi NCR, Bangalore, Dubai and Barcelona and growing. If your city is not listed yet, join the waitlist and we will let you know when we arrive.' },
   { q: 'Can I share photos and videos of my game?',
     a: 'Yes. Add photos and short videos to your profile so partners can see how you play before they invite you.' },
 ]

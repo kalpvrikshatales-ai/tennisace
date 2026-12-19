@@ -21,6 +21,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from app.routers import match_history as mh
 from app.routers.push import notify_profile
 from app.services.auth import require_owner
+from app.services.cities import city_params
 from app.services.db import _headers, SUPABASE_URL
 
 router = APIRouter()
@@ -219,7 +220,7 @@ async def list_competitions(city: Optional[str] = Query(None), fmt: Optional[str
     params = {"select": "*", "order": "created_at.desc", "limit": str(limit),
               "status": f"eq.{status}" if status in ("open", "active", "completed") else "in.(open,active,completed)"}
     if city:
-        params["city"] = f"ilike.{city.strip()}"
+        params.update(city_params(city))
     if fmt in FORMATS:
         params["format"] = f"eq.{fmt}"
     rows = await mh._get("competitions", params)

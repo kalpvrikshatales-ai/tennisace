@@ -8,6 +8,7 @@ import os
 import httpx
 import resend
 from app.services.db import _headers, _ready, SUPABASE_URL
+from app.services.cities import city_params
 from app.services.auth import caller_email, require_owner
 from app.routers.push import notify_profile, notify_email
 
@@ -99,7 +100,7 @@ async def list_profiles(
         "offset": offset,
     }
     if city:
-        params["city"] = f"ilike.*{city}*"
+        params.update(city_params(city))
     if search:
         params["name"] = f"ilike.*{search}*"
     if level:

@@ -357,7 +357,7 @@ export default async function HomeCommunityHero() {
 
           {/* Proof micro-copy */}
           <p style={{ color: 'rgba(255,255,255,0.28)', fontSize: 13, fontWeight: 600, margin: 0, letterSpacing: 0.1 }}>
-            🎾 {totalMembers} founding member{totalMembers !== 1 ? 's' : ''} worldwide · Live in Barcelona, Dubai &amp; Bangalore, growing every day
+            🎾 {totalMembers} founding member{totalMembers !== 1 ? 's' : ''} worldwide · Live in Delhi, Bangalore, Dubai &amp; Barcelona, growing every day
           </p>
         </div>
       </section>
@@ -601,7 +601,7 @@ export default async function HomeCommunityHero() {
               color: 'rgba(255,255,255,0.32)', fontSize: 11, fontWeight: 800,
               letterSpacing: 1.5, textTransform: 'uppercase', margin: '0 0 22px',
             }}>
-              🌍 Barcelona, Dubai, Bangalore, and whoever's next — which city builds first?
+              🌍 Delhi, Bangalore, Dubai, Barcelona, and whoever's next — which city builds first?
             </p>
 
             {allMembers.length > 0 && (

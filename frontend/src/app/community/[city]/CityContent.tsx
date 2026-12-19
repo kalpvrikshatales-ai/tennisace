@@ -17,6 +17,20 @@ const INFO: Record<string, CityInfo> = {
       { q: 'Is it free to use?', a: 'Yes. Creating a profile, finding partners and chatting are free for now.' },
     ],
   },
+  delhi: {
+    intro: 'Delhi NCR is one of the biggest tennis markets in India, with players, coaches and academies spread across Delhi, Gurugram, Noida and the surrounding areas.',
+    notes: [
+      'The best playing season is roughly October to March. Summer afternoons (about May to June) are very hot, so most people play early morning or after sunset.',
+      'In winter, morning fog and poor air quality on some days can make outdoor play unpleasant, so having a flexible schedule or an indoor option helps.',
+      'The region is large and traffic is heavy, so listing your area on your profile matters. It lets you find partners a short ride away instead of across the city.',
+    ],
+    faq: [
+      { q: 'How do I find a tennis partner in Delhi?', a: 'Create a free TennisAce profile with your area, level and the days you can play, then browse players nearby and send a hitting invite. Once they accept you can chat in the app and agree a court and time.' },
+      { q: 'Does this cover Gurgaon and Noida too?', a: 'Yes. Delhi NCR players, including Gurugram, Noida, Faridabad and Ghaziabad, appear together on the Delhi leaderboard and in Delhi competitions. Put your own area on your profile so nearby players can find you.' },
+      { q: 'Can I find a tennis coach in Delhi on TennisAce?', a: 'Yes. Coaches can list their profile, location, fees and availability so players in Delhi can find and contact them directly.' },
+      { q: 'Can I run a tennis ladder or league for my club in Delhi?', a: 'Yes. Anyone can create a ladder, league or knockout tournament on TennisAce. Players join with one tap, and results are confirmed by both players.' },
+    ],
+  },
   dubai: {
     intro: 'Dubai has a strong tennis culture, with year-round play on hard courts and a busy calendar of local and international events.',
     notes: [

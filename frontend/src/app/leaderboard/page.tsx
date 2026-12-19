@@ -4,7 +4,7 @@ import { SITE } from '@/lib/site'
 
 const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 export const revalidate = 300
-const CITIES = ['Bangalore', 'Dubai', 'Barcelona']
+const CITIES = ['Delhi', 'Bangalore', 'Dubai', 'Barcelona']
 
 export async function generateMetadata({ searchParams }: { searchParams: { city?: string; format?: string } }): Promise<Metadata> {
   const city = searchParams.city

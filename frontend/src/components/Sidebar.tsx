@@ -13,6 +13,7 @@ const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.c
 const SIDEBAR_CITIES = [
   { city: 'Barcelona', flag: '🇪🇸' },
   { city: 'Dubai',     flag: '🇦🇪' },
+  { city: 'Delhi',     flag: '🇮🇳' },
   { city: 'Bangalore', flag: '🇮🇳' },
 ] as const
 
