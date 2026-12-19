@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import CityProgressClient from './CityProgressClient'
+import { SITE } from '@/lib/site'
 
 const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 
@@ -21,13 +22,15 @@ export async function generateMetadata({ params }: { params: { city: string } })
   const city = decodeURIComponent(params.city)
   const data = await getCityData(city)
   const count = data ? (data.player_count + data.coach_count) : 0
+  const title = `Tennis Partners & Coaches in ${city} | TennisAce`
+  const description = count > 0
+    ? `Find tennis partners and coaches in ${city}. ${count} players and coaches are already on TennisAce — see their profiles, photos and availability, and send a hitting invite.`
+    : `Find tennis partners and coaches in ${city}. Be among the first on TennisAce — create a free profile, share photos and videos of your game, and get invites from local players.`
   return {
-    title: `${city} Tennis Community · TennisAce`,
-    description: `${count} founding members are building ${city}'s tennis community on TennisAce. Join them.`,
-    openGraph: {
-      title: `${city} Tennis Community`,
-      description: `${count} players and coaches building the local tennis scene.`,
-    },
+    title,
+    description,
+    alternates: { canonical: `${SITE}/community/${encodeURIComponent(city)}` },
+    openGraph: { title, description, url: `${SITE}/community/${encodeURIComponent(city)}` },
   }
 }
 

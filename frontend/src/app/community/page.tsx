@@ -5,15 +5,27 @@ import Link from 'next/link'
 export const revalidate = 300
 
 export const metadata: Metadata = {
-  title: 'Tennis Community · TennisAce',
-  description: 'TennisAce is building local tennis communities city by city. Find hitting partners, coaches, and organizers near you.',
+  alternates: { canonical: 'https://www.tennisace.live/community' },
+  title: 'Tennis Communities — Find Partners & Coaches in Your City | TennisAce',
+  description: 'Join your city\'s tennis community on TennisAce. Find hitting partners, coaches and games near you in Bangalore, Dubai, Barcelona and more.',
   openGraph: {
-    title: 'Tennis Community · TennisAce',
-    description: 'Building local tennis communities — Barcelona first, then the world.',
+    title: 'Tennis Communities — Find Partners & Coaches in Your City',
+    description: 'Find hitting partners, coaches and games near you — Bangalore, Dubai, Barcelona and growing.',
   },
 }
 
 const CITIES = [
+  {
+    city:        'Bangalore',
+    country:     'India',
+    flag:        '🇮🇳',
+    slug:        'Bangalore',
+    tagline:     'Live now — find partners and coaches',
+    description: 'Bangalore is live. Find hitting partners, coaches and weekend games near you, and be a founding member.',
+    featured:    true,
+    status:      'Live now',
+    statusColor: 'var(--accent)',
+  },
   {
     city:        'Barcelona',
     country:     'Spain',
@@ -21,7 +33,7 @@ const CITIES = [
     slug:        'Barcelona',
     tagline:     'Launching first in Europe',
     description: 'Barcelona is our first city launch. Join the founding members shaping the local scene before it opens.',
-    featured:    true,
+    featured:    false,
     status:      'Founding members open',
     statusColor: 'var(--accent)',
   },

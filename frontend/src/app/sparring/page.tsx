@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import SparringDiscover from './SparringDiscover'
 
 export const metadata: Metadata = {
+  alternates: { canonical: 'https://www.tennisace.live/sparring' },
   title: 'Find a Hitting Partner | TennisAce Sparring',
   description: 'Find a tennis hitting partner near you. Browse players by city, level, surface, and availability.',
 }

@@ -1,3 +1,13 @@
 User-agent: *
 Allow: /
-Sitemap: https://tennisace.live/sitemap.xml
+Disallow: /admin
+Disallow: /auth/
+Disallow: /profile
+Disallow: /sparring/my-requests
+Disallow: /sparring/chat/
+Disallow: /sparring/create
+Disallow: /sparring/login
+Disallow: /sparring/edit/
+Disallow: /api/
+
+Sitemap: https://www.tennisace.live/sitemap.xml

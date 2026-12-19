@@ -11,7 +11,7 @@ const inter   = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const dmSans  = DM_Sans({ subsets: ['latin'], variable: '--font-dm-sans', weight: ['400','500','600','700','800','900'] })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://tennisace.live'),
+  metadataBase: new URL('https://www.tennisace.live'),
   title: 'TennisAce — Find Tennis Players & Coaches Near You',
   description: 'Find players, find coaches, and build your city\'s tennis community — anywhere in the world.',
   manifest: '/manifest.json',
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'TennisAce — Find Tennis Players & Coaches Near You',
     description: 'Find players, find coaches, and build your city\'s tennis community — anywhere in the world.',
-    url: 'https://tennisace.live',
+    url: 'https://www.tennisace.live',
     siteName: 'TennisAce',
     type: 'website',
   },

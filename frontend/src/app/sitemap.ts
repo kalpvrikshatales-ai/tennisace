@@ -1,44 +1,40 @@
 import type { MetadataRoute } from 'next'
+import { SITE, BACKEND } from '@/lib/site'
 
-const STATIC_ROUTES: MetadataRoute.Sitemap = [
-  {
-    url: 'https://tennisace.live',
-    lastModified: new Date(),
-    changeFrequency: 'daily',
-    priority: 1.0,
-  },
-  {
-    url: 'https://tennisace.live/sparring',
-    lastModified: new Date(),
-    changeFrequency: 'hourly',
-    priority: 0.9,
-  },
-  {
-    url: 'https://tennisace.live/play',
-    lastModified: new Date(),
-    changeFrequency: 'hourly',
-    priority: 0.9,
-  },
-  {
-    url: 'https://tennisace.live/community',
-    lastModified: new Date(),
-    changeFrequency: 'daily',
-    priority: 0.8,
-  },
-  {
-    url: 'https://tennisace.live/community/Barcelona',
-    lastModified: new Date(),
-    changeFrequency: 'hourly',
-    priority: 0.9,
-  },
-  {
-    url: 'https://tennisace.live/community/Dubai',
-    lastModified: new Date(),
-    changeFrequency: 'hourly',
-    priority: 0.8,
-  },
-]
+export const revalidate = 3600
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  return STATIC_ROUTES
+// Cities with a community page. New cities that have profiles are added automatically below.
+const CITIES = ['Bangalore', 'Dubai', 'Barcelona']
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date()
+  const entries: MetadataRoute.Sitemap = [
+    { url: SITE,                  lastModified: now, changeFrequency: 'daily',  priority: 1.0 },
+    { url: `${SITE}/sparring`,    lastModified: now, changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${SITE}/play`,        lastModified: now, changeFrequency: 'hourly', priority: 0.8 },
+    { url: `${SITE}/community`,   lastModified: now, changeFrequency: 'daily',  priority: 0.8 },
+    { url: `${SITE}/privacy`,     lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
+    { url: `${SITE}/terms`,       lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
+  ]
+
+  const cities = new Set<string>(CITIES)
+  const profiles: MetadataRoute.Sitemap = []
+  try {
+    const r = await fetch(`${BACKEND}/sparring/profiles?limit=500`, { next: { revalidate: 3600 } })
+    if (r.ok) {
+      const d = await r.json()
+      for (const p of Array.isArray(d.profiles) ? d.profiles : []) {
+        if (p.city) cities.add(String(p.city).trim())
+        if (p.id) profiles.push({
+          url: `${SITE}/sparring/${p.id}`,
+          lastModified: p.updated_at ? new Date(p.updated_at) : now,
+          changeFrequency: 'weekly', priority: 0.6,
+        })
+      }
+    }
+  } catch { /* sitemap still works with the static entries */ }
+
+  Array.from(cities).forEach(c =>
+    entries.push({ url: `${SITE}/community/${encodeURIComponent(c)}`, lastModified: now, changeFrequency: 'daily', priority: 0.8 }))
+  return [...entries, ...profiles]
 }
