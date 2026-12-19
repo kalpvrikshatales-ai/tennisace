@@ -887,6 +887,9 @@ export default function SparringProfilePage() {
   const [error,         setError]         = useState('')
   const [isOwn,         setIsOwn]         = useState(false)
   const [activeTab,     setActiveTab]     = useState<'overview'|'history'|'partners'|'requests'>('overview')
+  useEffect(() => {
+    try { if (new URLSearchParams(window.location.search).get('tab') === 'history') setActiveTab('history') } catch {}
+  }, [])
   const [editField,     setEditField]     = useState<FieldDef|null>(null)
   const [savingField,   setSavingField]   = useState(false)
   const [showRequest,   setShowRequest]   = useState(false)

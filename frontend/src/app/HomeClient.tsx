@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 
 const ACTIONS = [
   { href: '/sparring/create',        icon: '✨', title: 'Create your profile', desc: 'Add your level, photos and videos. Takes about 2 minutes.', primary: true },
@@ -28,6 +29,9 @@ const card = { background: 'var(--surface)', border: '1px solid var(--border)' }
 const eyebrow = { color: 'var(--accent)' } as const
 
 export default function HomeClient() {
+  const [ownId, setOwnId] = useState<string | null>(null)
+  useEffect(() => { try { setOwnId(localStorage.getItem('sparring_profile_id')) } catch {} }, [])
+
   return (
     <main className="max-w-3xl mx-auto px-4 py-8 pb-nav md:pb-12">
       {/* ── Primary actions ── */}
@@ -49,8 +53,22 @@ export default function HomeClient() {
         ))}
       </div>
 
-      <p className="mt-3 text-[13.5px]">
-        <Link href="/leaderboard" style={{ color: 'var(--accent)', fontWeight: 700 }}>🏆 City leaderboard — see the top-rated players →</Link>
+      {ownId && (
+        <Link href={`/sparring/${ownId}?tab=history&log=1`} className="block mt-3">
+          <div className="p-4 rounded-2xl flex items-center gap-3 transition-all active:scale-[0.99]" style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface))', border: '1px solid var(--accent)' }}>
+            <span className="text-2xl">📝</span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-black" style={{ color: 'var(--text-primary)' }}>Log a match</span>
+              <span className="block text-[12.5px]" style={{ color: 'var(--text-secondary)' }}>Singles or doubles. Your opponent confirms, then it counts.</span>
+            </span>
+            <span style={{ color: 'var(--accent)', fontWeight: 900 }}>→</span>
+          </div>
+        </Link>
+      )}
+
+      <p className="mt-3 text-[13.5px] flex flex-wrap gap-x-5 gap-y-2">
+        <Link href="/leaderboard" style={{ color: 'var(--accent)', fontWeight: 700 }}>🏆 City leaderboard →</Link>
+        <Link href="/competitions" style={{ color: 'var(--accent)', fontWeight: 700 }}>🪜 Ladders, leagues &amp; tournaments →</Link>
       </p>
 
       {/* ── How it works ── */}

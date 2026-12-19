@@ -26,14 +26,23 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const p1win = m.winner === 'p1', p2win = m.winner === 'p2'
   const sets: [number, number][] = m.sets ?? []
   const date = m.played_at ? new Date(m.played_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
-  const av = story ? 170 : 150
+  const doubles = m.format === 'doubles'
+  const team1: any[] = m.team1?.length ? m.team1 : [m.player1]
+  const team2: any[] = m.team2?.length ? m.team2 : [m.player2]
+  const av = doubles ? (story ? 120 : 104) : (story ? 170 : 150)
 
-  const Row = ({ p, win, idx }: { p: any; win: boolean; idx: 0 | 1 }) => (
+  const Row = ({ team, win, idx }: { team: any[]; win: boolean; idx: 0 | 1 }) => (
     <div style={{ display: 'flex', alignItems: 'center', width: '100%', background: win ? 'rgba(59,255,18,0.10)' : 'rgba(255,255,255,0.04)', border: win ? `2px solid ${GREEN}` : '2px solid #1e2c42', borderRadius: 36, padding: story ? '34px 40px' : '24px 32px' }}>
-      <Avatar p={p} size={av} win={win} />
+      <div style={{ display: 'flex' }}>
+        {team.map((p, i) => <div key={i} style={{ display: 'flex', marginLeft: i ? -28 : 0 }}><Avatar p={p} size={av} win={win} /></div>)}
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginLeft: 28, flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', fontSize: story ? 44 : 40, fontWeight: 700, color: '#fff' }}>{win ? '🏆 ' : ''}{(p.name ?? '').slice(0, 16)}</div>
-        <div style={{ display: 'flex', fontSize: story ? 26 : 28, color: '#8aa4c8', marginTop: 6 }}>{p.city ?? ''}{p.city ? ' · ' : ''}Rating {p.rating}</div>
+        <div style={{ display: 'flex', fontSize: doubles ? (story ? 36 : 32) : (story ? 44 : 40), fontWeight: 700, color: '#fff' }}>
+          {win ? '🏆 ' : ''}{doubles ? team.map(p => (p.name ?? '').split(' ')[0].slice(0, 12)).join(' & ') : (team[0].name ?? '').slice(0, 16)}
+        </div>
+        <div style={{ display: 'flex', fontSize: story ? 26 : 28, color: '#8aa4c8', marginTop: 6 }}>
+          {doubles ? 'Doubles' : `${team[0].city ?? ''}${team[0].city ? ' · ' : ''}Rating ${team[0].rating}`}
+        </div>
       </div>
       <div style={{ display: 'flex' }}>
         {sets.map((s, i) => {
@@ -53,13 +62,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28, width: '100%' }}>
-          <Row p={m.player1} win={p1win} idx={0} />
-          <Row p={m.player2} win={p2win} idx={1} />
+          <Row team={team1} win={p1win} idx={0} />
+          <Row team={team2} win={p2win} idx={1} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ display: 'flex', fontSize: story ? 64 : 48, fontWeight: 700, color: GREEN }}>
-            {(p1win ? m.player1.name : p2win ? m.player2.name : 'Draw').split(' ')[0]} won {m.score}
+            {(p1win ? team1 : p2win ? team2 : [{ name: 'Draw' }]).map((p: any) => (p.name ?? '').split(' ')[0]).join(' & ')} won {m.score}
           </div>
           <div style={{ display: 'flex', fontSize: 30, color: '#8aa4c8', marginTop: 16 }}>
             {[m.surface ? String(m.surface).toUpperCase() : null, date].filter(Boolean).join('  ·  ')}

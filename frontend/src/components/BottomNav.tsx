@@ -5,6 +5,9 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/components/AuthProvider'
+import { authFetch } from '@/lib/session'
+
+const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 
 // Three destinations, nothing else: Discover · Community · Profile.
 const DiscoverIcon = (a: boolean) => (
@@ -31,7 +34,19 @@ export default function BottomNav() {
   const { user, profile } = useAuth()
   const [ownId, setOwnId] = useState<string | null>(null)
 
+  const [pending, setPending] = useState(0)
+
   useEffect(() => { setOwnId(localStorage.getItem('sparring_profile_id')) }, [pathname, user])
+
+  // matches waiting for me to confirm -> badge on the Profile tab (refreshed on navigation and when the app regains focus)
+  useEffect(() => {
+    if (!ownId || !localStorage.getItem('sparring_token')) { setPending(0); return }
+    const load = () => authFetch(`${BACKEND}/match-history/pending/count?profile_id=${ownId}`)
+      .then(r => (r.ok ? r.json() : null)).then(d => setPending(d?.count ?? 0)).catch(() => {})
+    load()
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
+  }, [ownId, pathname])
 
   if (HIDE_ON.some(p => pathname === p || pathname.startsWith(p + '/'))) return null
 
@@ -53,7 +68,7 @@ export default function BottomNav() {
     { href: '/sparring', label: 'Discover', active: isDiscover, icon: DiscoverIcon(isDiscover) },
     { href: '/community', label: 'Community', active: isCommunity, icon: CommunityIcon(isCommunity) },
     {
-      href: profileHref, label: signedIn ? 'Profile' : 'Sign in', active: isProfile,
+      href: pending > 0 ? `${profileHref}?tab=history` : profileHref, label: signedIn ? 'Profile' : 'Sign in', active: isProfile, badge: pending,
       icon: avatar ? (
         <Image src={avatar} alt="" width={26} height={26} className="w-[26px] h-[26px] rounded-full object-cover border-2"
           style={{ borderColor: isProfile ? 'var(--accent)' : 'transparent' }} />
@@ -76,7 +91,13 @@ export default function BottomNav() {
           <Link key={t.label} href={t.href} aria-current={t.active ? 'page' : undefined}
             className="flex flex-col items-center justify-center gap-1 flex-1 min-h-[58px] relative transition-all active:scale-95">
             {t.active && <span className="absolute inset-x-4 inset-y-0 rounded-2xl" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }} />}
-            <div className="relative z-10">{t.icon}</div>
+            <div className="relative z-10">
+              {t.icon}
+              {'badge' in t && (t as any).badge > 0 && (
+                <span aria-label={`${(t as any).badge} matches to confirm`} className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black flex items-center justify-center"
+                  style={{ background: '#ef4444', color: '#fff', border: '2px solid var(--surface)' }}>{(t as any).badge > 9 ? '9+' : (t as any).badge}</span>
+              )}
+            </div>
             <span className="text-[11px] font-bold z-10" style={{ color: t.active ? 'var(--accent)' : 'var(--text-muted)' }}>{t.label}</span>
           </Link>
         ))}

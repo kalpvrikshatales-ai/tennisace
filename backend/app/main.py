@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
-from app.routers import matches, players, tournaments, results, push, news, votes, admin, sparring, play_requests, match_history, coach_inquiries, social, safety, media, chat
+from app.routers import matches, players, tournaments, results, push, news, votes, admin, sparring, play_requests, match_history, coach_inquiries, social, safety, media, chat, competitions
 from app.routers.referrals import router as referrals_router, redirect_router as referral_redirect_router
 from app.services.notifier import start_notifier
 import asyncio
@@ -64,6 +64,7 @@ app.include_router(social.router, prefix="/social", tags=["social"])
 app.include_router(safety.router, prefix="/safety", tags=["safety"])
 app.include_router(media.router, prefix="/media", tags=["media"])
 app.include_router(chat.router, prefix="/chat", tags=["chat"])
+app.include_router(competitions.router, prefix="/competitions", tags=["competitions"])
 app.include_router(referrals_router, prefix="/referrals", tags=["referrals"])
 app.include_router(referral_redirect_router, prefix="/r", tags=["referrals"])
 

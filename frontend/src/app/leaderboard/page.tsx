@@ -6,18 +6,21 @@ const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.c
 export const revalidate = 300
 const CITIES = ['Bangalore', 'Dubai', 'Barcelona']
 
-export async function generateMetadata({ searchParams }: { searchParams: { city?: string } }): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: { searchParams: { city?: string; format?: string } }): Promise<Metadata> {
   const city = searchParams.city
-  const title = city ? `Tennis Leaderboard: Top Players in ${city} | TennisAce` : 'Tennis Player Leaderboard | TennisAce'
+  const dbl = searchParams.format === 'doubles'
+  const title = city ? `Tennis ${dbl ? 'Doubles ' : ''}Leaderboard: Top Players in ${city} | TennisAce` : `Tennis ${dbl ? 'Doubles ' : 'Player '}Leaderboard | TennisAce`
   const description = city ? `Top rated recreational tennis players in ${city}, ranked from confirmed match results on TennisAce.` : 'Top rated recreational tennis players, ranked from confirmed match results on TennisAce.'
-  return { title, description, alternates: { canonical: `${SITE}/leaderboard${city ? `?city=${encodeURIComponent(city)}` : ''}` }, openGraph: { title, description } }
+  return { title, description, alternates: { canonical: `${SITE}/leaderboard${[city ? `city=${encodeURIComponent(city)}` : '', dbl ? 'format=doubles' : ''].filter(Boolean).length ? '?' + [city ? `city=${encodeURIComponent(city)}` : '', dbl ? 'format=doubles' : ''].filter(Boolean).join('&') : ''}` }, openGraph: { title, description } }
 }
 
-export default async function Leaderboard({ searchParams }: { searchParams: { city?: string } }) {
+export default async function Leaderboard({ searchParams }: { searchParams: { city?: string; format?: string } }) {
   const city = searchParams.city
+  const dbl = searchParams.format === 'doubles'
+  const qs = (c?: string, d = dbl) => { const q = [c ? `city=${encodeURIComponent(c)}` : '', d ? 'format=doubles' : ''].filter(Boolean).join('&'); return `/leaderboard${q ? '?' + q : ''}` }
   let players: any[] = []
   try {
-    const r = await fetch(`${BACKEND}/match-history/leaderboard?limit=50${city ? `&city=${encodeURIComponent(city)}` : ''}`, { next: { revalidate: 300 } })
+    const r = await fetch(`${BACKEND}/match-history/leaderboard?limit=50${city ? `&city=${encodeURIComponent(city)}` : ''}${dbl ? '&format=doubles' : ''}`, { next: { revalidate: 300 } })
     if (r.ok) players = (await r.json()).players ?? []
   } catch {}
 
@@ -26,11 +29,15 @@ export default async function Leaderboard({ searchParams }: { searchParams: { ci
   return (
     <main style={{ maxWidth: 640, margin: '0 auto', padding: '28px 18px 120px', minHeight: '100vh' }}>
       <p style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 900, letterSpacing: 1.5, textTransform: 'uppercase', margin: '0 0 6px' }}>🏆 Leaderboard</p>
-      <h1 style={{ color: 'var(--text)', fontSize: 30, fontWeight: 900, letterSpacing: -0.8, margin: '0 0 6px' }}>{city ? `Top players in ${city}` : 'Top players'}</h1>
+      <h1 style={{ color: 'var(--text)', fontSize: 30, fontWeight: 900, letterSpacing: -0.8, margin: '0 0 6px' }}>{city ? `Top ${dbl ? 'doubles ' : ''}players in ${city}` : `Top ${dbl ? 'doubles ' : ''}players`}</h1>
       <p style={{ color: 'var(--text-2)', fontSize: 14, margin: '0 0 18px' }}>Ranked by TennisAce rating. Only matches confirmed by both players count.</p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        <Link href={qs(undefined, false)} style={chip(!dbl)}>Singles</Link>
+        <Link href={qs(city, true)} style={chip(dbl)}>Doubles</Link>
+      </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-        <Link href="/leaderboard" style={chip(!city)}>All</Link>
-        {CITIES.map(c => <Link key={c} href={`/leaderboard?city=${c}`} style={chip(city === c)}>{c}</Link>)}
+        <Link href={qs()} style={chip(!city)}>All cities</Link>
+        {CITIES.map(c => <Link key={c} href={qs(c)} style={chip(city === c)}>{c}</Link>)}
       </div>
 
       {players.length === 0 ? (

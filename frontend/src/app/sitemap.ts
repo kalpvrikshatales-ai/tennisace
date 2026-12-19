@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/guides/choose-a-tennis-coach`,   lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/guides/tennis-levels-explained`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/leaderboard`,                   lastModified: now, changeFrequency: 'daily',   priority: 0.6 },
+    { url: `${SITE}/competitions`,                  lastModified: now, changeFrequency: 'daily',   priority: 0.7 },
     { url: `${SITE}/privacy`,     lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
     { url: `${SITE}/terms`,       lastModified: now, changeFrequency: 'yearly', priority: 0.2 },
   ]
@@ -38,7 +39,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch { /* sitemap still works with the static entries */ }
 
+  const comps: MetadataRoute.Sitemap = []
+  try {
+    const r = await fetch(`${BACKEND}/competitions?limit=100`, { next: { revalidate: 3600 } })
+    if (r.ok) for (const c of (await r.json()).competitions ?? []) comps.push({ url: `${SITE}/competitions/${c.id}`, lastModified: now, changeFrequency: 'daily', priority: 0.5 })
+  } catch {}
+
   Array.from(cities).forEach(c =>
     entries.push({ url: `${SITE}/community/${encodeURIComponent(c)}`, lastModified: now, changeFrequency: 'daily', priority: 0.8 }))
-  return [...entries, ...profiles]
+  return [...entries, ...comps, ...profiles]
 }

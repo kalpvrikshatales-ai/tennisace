@@ -42,29 +42,37 @@ export default function ClaimMatch({ params }: { params: { token: string } }) {
   if (err && !m) return <main style={wrap}><h1 style={{ color: 'var(--text)', fontSize: 22 }}>Match link</h1><p style={{ color: 'var(--text-2)' }}>{err}</p><Link href="/" style={{ color: 'var(--accent)' }}>Go to TennisAce →</Link></main>
   if (!m) return <main style={wrap}><p style={{ color: 'var(--text-2)' }}>Loading…</p></main>
 
-  const p1 = m.player1, p2 = m.player2
-  const iAmP1 = ownId && ownId === p1.id
-  const wrongPerson = m.player2_profile_id && ownId && ownId !== m.player2_profile_id && !iAmP1
+  const team1: any[] = m.team1?.length ? m.team1 : [m.player1]
+  const team2: any[] = m.team2?.length ? m.team2 : [m.player2]
+  const doubles = m.format === 'doubles'
+  const names = (t: any[]) => t.map(x => x.name).join(' & ')
+  const iAmP1 = !!ownId && team1.some(x => x.id === ownId)
+  const onTeam2 = !!ownId && team2.some(x => x.id === ownId)
+  const wrongPerson = !!m.player2_profile_id && !!ownId && !iAmP1 && !onTeam2
   const p1Won = m.winner_side === 'p1'
 
   return (
     <main style={wrap}>
       <p style={{ color: 'var(--accent)', fontSize: 11, fontWeight: 900, letterSpacing: 1.5, textTransform: 'uppercase', margin: '0 0 8px' }}>Confirm a match</p>
-      <h1 style={{ color: 'var(--text)', fontSize: 26, fontWeight: 900, letterSpacing: -0.6, margin: '0 0 18px' }}>{p1.name} says you played</h1>
+      <h1 style={{ color: 'var(--text)', fontSize: 26, fontWeight: 900, letterSpacing: -0.6, margin: '0 0 18px' }}>{names(team1)} {doubles ? 'say' : 'says'} you played</h1>
 
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, textAlign: 'center' }}>
         <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', gap: 8 }}>
-          {[p1, p2].map((p, i) => (
+          {[team1, team2].map((team, i) => (
             <div key={i} style={{ flex: 1 }}>
-              <div style={{ width: 64, height: 64, borderRadius: '50%', margin: '0 auto 8px', background: p.photo_url ? `url(${p.photo_url}) center/cover` : 'var(--accent)', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 24 }}>
-                {!p.photo_url && (p.name ?? '?')[0]}
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+                {team.map((p, j) => (
+                  <div key={j} style={{ width: doubles ? 50 : 64, height: doubles ? 50 : 64, borderRadius: '50%', marginLeft: j ? -10 : 0, border: '2px solid var(--surface)', background: p.photo_url ? `url(${p.photo_url}) center/cover` : 'var(--accent)', color: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: doubles ? 19 : 24 }}>
+                    {!p.photo_url && (p.name ?? '?')[0]}
+                  </div>
+                ))}
               </div>
-              <p style={{ color: 'var(--text)', fontWeight: 800, fontSize: 14, margin: 0 }}>{p.name}{(i === 0 ? p1Won : !p1Won) ? ' 🏆' : ''}</p>
+              <p style={{ color: 'var(--text)', fontWeight: 800, fontSize: 14, margin: 0 }}>{names(team)}{(i === 0 ? p1Won : !p1Won) ? ' 🏆' : ''}</p>
             </div>
           ))}
         </div>
         <p style={{ color: 'var(--text)', fontSize: 30, fontWeight: 900, letterSpacing: 1, margin: '16px 0 4px' }}>{m.score}</p>
-        <p style={{ color: 'var(--text-2)', fontSize: 12, margin: 0 }}>{p1.name}'s games first · {m.played_at}{m.surface ? ` · ${m.surface}` : ''}</p>
+        <p style={{ color: 'var(--text-2)', fontSize: 12, margin: 0 }}>{doubles ? 'First team' : `${team1[0].name}`}'s games first · {m.played_at}{m.surface ? ` · ${m.surface}` : ''}{doubles ? ' · Doubles' : ''}{m.competition_id ? ' · 🏆 Competition' : ''}</p>
       </div>
 
       {outcome ? (

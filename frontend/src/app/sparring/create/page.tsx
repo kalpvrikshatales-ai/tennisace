@@ -5,7 +5,7 @@ import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
+import { uploadProfileImage } from '@/lib/upload'
 import { useAuth } from '@/components/AuthProvider'
 import SparringShell from '../SparringShell'
 import CityPicker from '@/components/CityPicker'
@@ -318,23 +318,11 @@ export default function CreateSparringPage() {
     finally { setVerifying(false) }
   }
 
-  async function uploadPhoto(file: File): Promise<string> {
-    if (!supabase) throw new Error('Storage not configured')
-    const ext  = file.name.split('.').pop() ?? 'jpg'
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-    const { error } = await supabase.storage.from('sparring-photos').upload(path, file, { upsert: false })
-    if (error) throw new Error(error.message)
-    return supabase.storage.from('sparring-photos').getPublicUrl(path).data.publicUrl
-  }
-
   async function submit() {
     const err = validate()
     if (err) { setError(err); return }
     setError(''); setCreating(true)
     try {
-      let photo_url: string | undefined
-      if (photoFile) { setUploading(true); photo_url = await uploadPhoto(photoFile); setUploading(false) }
-
       const availability = Array.from(avail).map(key => {
         const [day, time] = key.split('-'); return { day, time }
       })
@@ -366,7 +354,6 @@ export default function CreateSparringPage() {
             rate_from:       rateFrom ? parseInt(rateFrom) : undefined,
             rate_to:         rateTo   ? parseInt(rateTo)   : undefined,
           } : {}),
-          photo_url,
           email: email.trim().toLowerCase(), email_verified: emailVerified,
           phone: phoneNumber.trim() ? `${countryCode}${phoneNumber.trim()}` : undefined,
           availability,
@@ -377,6 +364,19 @@ export default function CreateSparringPage() {
       const profile = await res.json()
       localStorage.setItem('sparring_profile_id', profile.id)
       localStorage.setItem('sparring_email', email.trim().toLowerCase())
+
+      // Photo goes up AFTER the profile exists, through a signed URL only the owner can get.
+      if (photoFile) {
+        try {
+          setUploading(true)
+          const url = await uploadProfileImage(profile.id, photoFile, 'avatar')
+          await fetch(`${BACKEND}/sparring/profiles/${profile.id}`, {
+            method: 'PUT', headers: await authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ photo_url: url }),
+          })
+        } catch { /* the profile is created; they can add a photo from Edit */ }
+        finally { setUploading(false) }
+      }
 
       // Convert referral if one was tracked
       const refCode = localStorage.getItem('sparring_referral_code')

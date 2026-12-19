@@ -5,7 +5,7 @@ import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
+import { uploadProfileImage } from '@/lib/upload'
 import SparringShell from '../../SparringShell'
 import CityPicker from '@/components/CityPicker'
 import BackButton from '@/components/BackButton'
@@ -144,13 +144,7 @@ export default function EditSparringPage() {
   }
 
   async function uploadPhoto(file: File): Promise<string> {
-    if (!supabase) throw new Error('Storage not configured')
-    const ext      = file.name.split('.').pop() ?? 'jpg'
-    const filename = `${Date.now()}.${ext}`
-    const path     = `avatars/${id}/${filename}`
-    const { error } = await supabase.storage.from(BUCKET).upload(path, file, { upsert: false })
-    if (error) throw new Error(error.message)
-    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    return uploadProfileImage(id, file, 'avatar')
   }
 
   function validate(): string | null {

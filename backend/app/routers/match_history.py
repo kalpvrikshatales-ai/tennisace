@@ -110,42 +110,115 @@ def flip_score(score: str) -> str:
     return " ".join(f"{b}-{a}" for a, b in sets)
 
 
-# ── rating (Elo replay of confirmed matches) ──────────────────────────────────
+# ── teams / sides (singles and doubles share the same columns) ───────────────
 
-_rating_cache: dict = {"at": 0.0, "data": {}, "after": {}}
+def _winner_side(m: dict) -> Optional[str]:
+    side = m.get("winner_side")
+    if side in ("p1", "p2"):
+        return side
+    w = m.get("winner_profile_id")          # legacy rows
+    if w and w == m.get("player1_profile_id"):
+        return "p1"
+    if w and w == m.get("player2_profile_id"):
+        return "p2"
+    return None
+
+
+def _team(m: dict, side: str) -> list:
+    ids = (m.get("player1_profile_id"), m.get("player1b_profile_id")) if side == "p1" \
+        else (m.get("player2_profile_id"), m.get("player2b_profile_id"))
+    return [x for x in ids if x]
+
+
+def _my_side(m: dict, pid: str) -> Optional[str]:
+    if pid in _team(m, "p1"):
+        return "p1"
+    if pid in _team(m, "p2"):
+        return "p2"
+    return None
+
+
+def _result_for(m: dict, pid: str) -> str:
+    ws, me = _winner_side(m), _my_side(m, pid)
+    if not ws or not me:
+        return "draw"
+    return "win" if ws == me else "loss"
+
+
+def _involved(pid: str) -> str:
+    return (f"(player1_profile_id.eq.{pid},player1b_profile_id.eq.{pid},"
+            f"player2_profile_id.eq.{pid},player2b_profile_id.eq.{pid})")
+
+
+def _fmt_filter(fmt: str) -> dict:
+    return {"format": "eq.doubles"} if fmt == "doubles" else {"or": "(format.is.null,format.neq.doubles)"}
+
+
+def _people(m: dict, profs: dict, side: str) -> list:
+    """The people on one side, registered (with profile) or guest (name only)."""
+    if side == "p1":
+        slots = [(m.get("player1_profile_id"), None), (m.get("player1b_profile_id"), m.get("partner_name"))]
+    else:
+        slots = [(m.get("player2_profile_id"), m.get("opponent_name")), (m.get("player2b_profile_id"), m.get("opponent2_name"))]
+    out = []
+    for pid, guest in slots:
+        if pid:
+            out.append(profs.get(pid) or {"id": pid, "name": "Player"})
+        elif guest:
+            out.append({"id": None, "name": guest})
+    return out
+
+
+def _all_ids(m: dict) -> list:
+    return [m.get(k) for k in ("player1_profile_id", "player1b_profile_id", "player2_profile_id", "player2b_profile_id")]
+
+
+# ── rating (Elo replay of confirmed matches; doubles has its own pool) ────────
+
+_rating_cache: dict = {f: {"at": 0.0, "data": {}, "after": {}} for f in ("singles", "doubles")}
 
 
 def invalidate_ratings() -> None:
-    _rating_cache["at"] = 0.0
+    for c in _rating_cache.values():
+        c["at"] = 0.0
 
 
-async def compute_ratings() -> dict:
-    """profile_id -> {rating, games}. Replays every confirmed decisive match in order; cached 60s."""
-    if time.time() - _rating_cache["at"] < 60 and _rating_cache["data"]:
-        return _rating_cache["data"]
+async def compute_ratings(fmt: str = "singles") -> dict:
+    """profile_id -> {rating, games}. Replays every confirmed decisive match in order; cached 60s per format.
+    A team's strength is the average of its players' ratings; every registered player moves by the same delta."""
+    fmt = "doubles" if fmt == "doubles" else "singles"
+    cache = _rating_cache[fmt]
+    if time.time() - cache["at"] < 60 and cache["data"]:
+        return cache["data"]
     rows = await _get("match_history", {
+        **_fmt_filter(fmt),
         "status": "eq.confirmed",
-        "select": "id,player1_profile_id,player2_profile_id,winner_profile_id,played_at,created_at",
+        "select": "id,player1_profile_id,player1b_profile_id,player2_profile_id,player2b_profile_id,winner_profile_id,winner_side,played_at,created_at",
         "order": "played_at.asc,created_at.asc",
         "limit": "20000",
     })
     ratings: dict = {}
     after: dict = {}   # match id -> each player's rating right after that match
     for r in rows:
-        a, b, w = r.get("player1_profile_id"), r.get("player2_profile_id"), r.get("winner_profile_id")
-        if not a or not b or w not in (a, b):
+        side = _winner_side(r)
+        t1, t2 = _team(r, "p1"), _team(r, "p2")
+        if not side or not t1 or not t2:
             continue
-        ra = ratings.setdefault(a, {"rating": float(START_RATING), "games": 0})
-        rb = ratings.setdefault(b, {"rating": float(START_RATING), "games": 0})
-        ea = 1 / (1 + 10 ** ((rb["rating"] - ra["rating"]) / 400))
-        sa = 1.0 if w == a else 0.0
-        ra["rating"] += K_FACTOR * (sa - ea)
-        rb["rating"] += K_FACTOR * ((1 - sa) - (1 - ea))
-        ra["games"] += 1
-        rb["games"] += 1
-        after[r["id"]] = {a: int(round(ra["rating"])), b: int(round(rb["rating"]))}
+        for pid in t1 + t2:
+            ratings.setdefault(pid, {"rating": float(START_RATING), "games": 0})
+        r1 = sum(ratings[p]["rating"] for p in t1) / len(t1)
+        r2 = sum(ratings[p]["rating"] for p in t2) / len(t2)
+        e1 = 1 / (1 + 10 ** ((r2 - r1) / 400))
+        s1 = 1.0 if side == "p1" else 0.0
+        for pid in t1:
+            ratings[pid]["rating"] += K_FACTOR * (s1 - e1)
+            ratings[pid]["games"] += 1
+        for pid in t2:
+            ratings[pid]["rating"] += K_FACTOR * ((1 - s1) - (1 - e1))
+            ratings[pid]["games"] += 1
+        after[r["id"]] = {pid: int(round(ratings[pid]["rating"])) for pid in t1 + t2}
     data = {k: {"rating": int(round(v["rating"])), "games": v["games"]} for k, v in ratings.items()}
-    _rating_cache.update({"at": time.time(), "data": data, "after": after})
+    cache.update({"at": time.time(), "data": data, "after": after})
     return data
 
 
@@ -154,15 +227,28 @@ async def compute_ratings() -> dict:
 @router.post("", status_code=201)
 async def log_match(body: dict, authorization: str = Header("")):
     p1 = body.get("player1_profile_id")
-    p2 = body.get("player2_profile_id") or None
     if not p1:
         raise HTTPException(422, "player1_profile_id is required")
     await require_owner(p1, authorization)
-    if p2 and p2 == p1:
-        raise HTTPException(422, "Players must be different")
+
+    fmt = "doubles" if body.get("format") == "doubles" else "singles"
+    p2 = body.get("player2_profile_id") or None
+    p1b = (body.get("player1b_profile_id") or None) if fmt == "doubles" else None
+    p2b = (body.get("player2b_profile_id") or None) if fmt == "doubles" else None
+    partner_name = ((body.get("partner_name") or "").strip()[:60] or None) if fmt == "doubles" else None
     opp_name = (body.get("opponent_name") or "").strip()[:60] or None
+    opp2_name = ((body.get("opponent2_name") or "").strip()[:60] or None) if fmt == "doubles" else None
+
     if not p2 and not opp_name:
         raise HTTPException(422, "Pick an opponent or enter their name")
+    if fmt == "doubles":
+        if not (p1b or partner_name):
+            raise HTTPException(422, "Add your partner")
+        if not (p2b or opp2_name):
+            raise HTTPException(422, "Add both opponents")
+    ids = [x for x in (p1, p1b, p2, p2b) if x]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(422, "Each player can only appear once")
 
     score = (body.get("score") or "").strip()[:40]
     sets = parse_score(score)
@@ -188,6 +274,14 @@ async def log_match(body: dict, authorization: str = Header("")):
     if surface and surface not in SURFACES:
         raise HTTPException(422, "Unknown surface")
 
+    comp_id = body.get("competition_id") or None
+    fixture_id = body.get("fixture_id") or None
+    if comp_id:
+        if fmt != "singles":
+            raise HTTPException(422, "Competitions are singles for now")
+        from app.routers import competitions as comp   # local import: competitions also imports this module
+        await comp.validate_for_match(comp_id, fixture_id, p1, p2)
+
     # daily cap + duplicate guard
     today = datetime.now(timezone.utc).date().isoformat()
     todays = await _get("match_history", {"logged_by": f"eq.{p1}", "created_at": f"gte.{today}", "select": "id", "limit": str(MAX_LOGS_PER_DAY + 1)})
@@ -202,9 +296,11 @@ async def log_match(body: dict, authorization: str = Header("")):
 
     token = secrets.token_urlsafe(9)
     row = {
-        "player1_profile_id": p1,
-        "player2_profile_id": p2,
+        "player1_profile_id": p1, "player1b_profile_id": p1b,
+        "player2_profile_id": p2, "player2b_profile_id": p2b,
+        "partner_name":       partner_name,
         "opponent_name":      None if p2 else opp_name,
+        "opponent2_name":     None if p2b else opp2_name,
         "logged_by":          p1,
         "status":             "pending",
         "claim_token":        token,
@@ -212,19 +308,22 @@ async def log_match(body: dict, authorization: str = Header("")):
         "winner_profile_id":  (p1 if side == "p1" else p2) if p2 else (p1 if side == "p1" else None),
         "score":              score or None,
         "surface":            surface,
-        "format":             body.get("format") or "singles",
+        "format":             fmt,
         "play_request_id":    body.get("play_request_id") or None,
+        "competition_id":     comp_id,
+        "fixture_id":         fixture_id,
         "played_at":          played_at,
         "notes":              (body.get("notes") or "").strip()[:300] or None,
     }
     saved = await _post("match_history", row)
 
-    if p2:
-        me = (await _profiles([p1])).get(p1, {})
-        asyncio.create_task(notify_profile(
-            p2, "Confirm your match 🎾",
-            f"{me.get('name', 'A player')} logged {score or 'a match'} against you. Tap to confirm.",
-            f"/m/{token}", "match"))
+    me = (await _profiles([p1])).get(p1, {})
+    for target in (p2, p2b):
+        if target:
+            asyncio.create_task(notify_profile(
+                target, "Confirm your match 🎾",
+                f"{me.get('name', 'A player')} logged {score or 'a match'} against you. Tap to confirm.",
+                f"/m/{token}", "match"))
     return {"id": saved.get("id"), "status": "pending", "claim_token": token, "confirm_path": f"/m/{token}"}
 
 
@@ -240,15 +339,16 @@ async def _match_by_token(token: str) -> dict:
 @router.get("/claim/{token}")
 async def claim_summary(token: str):
     m = await _match_by_token(token)
-    profs = await _profiles([m.get("player1_profile_id"), m.get("player2_profile_id")])
-    p1 = profs.get(m["player1_profile_id"], {})
-    p2 = profs.get(m.get("player2_profile_id") or "", {}) or {"name": m.get("opponent_name") or "Opponent"}
+    profs = await _profiles(_all_ids(m))
+    team1, team2 = _people(m, profs, "p1"), _people(m, profs, "p2")
     return {
         "id": m["id"], "status": m["status"], "score": m.get("score"), "surface": m.get("surface"),
-        "played_at": m.get("played_at"), "winner_side": m.get("winner_side"),
-        "player1": p1, "player2": p2,
-        "invited_open": not m.get("player2_profile_id"),   # anyone (except p1) may claim it
+        "format": m.get("format") or "singles", "played_at": m.get("played_at"), "winner_side": m.get("winner_side"),
+        "team1": team1, "team2": team2,
+        "player1": team1[0] if team1 else {}, "player2": team2[0] if team2 else {"name": m.get("opponent_name") or "Opponent"},
+        "invited_open": not m.get("player2_profile_id"),   # anyone (except team 1) may claim it
         "player2_profile_id": m.get("player2_profile_id"),
+        "competition_id": m.get("competition_id"),
     }
 
 
@@ -262,20 +362,37 @@ async def respond(token: str, body: dict, authorization: str = Header("")):
     m = await _match_by_token(token)
     if m["status"] != "pending":
         raise HTTPException(409, f"This match is already {m['status']}")
-    if pid == m["player1_profile_id"]:
-        raise HTTPException(403, "You can't confirm your own match. Ask your opponent.")
-    if m.get("player2_profile_id") and m["player2_profile_id"] != pid:
+    if pid in _team(m, "p1"):
+        raise HTTPException(403, "You can't confirm your own side. Ask your opponent.")
+    if m.get("player2_profile_id") and pid not in _team(m, "p2"):
         raise HTTPException(403, "This match was logged against someone else")
 
-    update: dict = {"player2_profile_id": pid, "opponent_name": None}
+    update: dict = {}
+    if not m.get("player2_profile_id"):
+        # open invite: the person confirming takes the opponent-1 slot
+        update["player2_profile_id"] = pid
+        update["opponent_name"] = None
+        if pid == m.get("player2b_profile_id"):          # they were already opponent 2: shift the guest over
+            update["player2b_profile_id"] = None
+            update["opponent2_name"] = m.get("opponent_name")
     side = m.get("winner_side")
-    update["winner_profile_id"] = m["player1_profile_id"] if side == "p1" else pid
+    p2rep = update.get("player2_profile_id") or m.get("player2_profile_id")
+    update["winner_profile_id"] = m["player1_profile_id"] if side == "p1" else p2rep
+
+    merged = {**m, **update}
     if action == "confirm":
+        if m.get("fixture_id"):
+            from app.routers import competitions as comp
+            await comp.ensure_fixture_open(m["fixture_id"])
         update.update({"status": "confirmed", "confirmed_at": datetime.now(timezone.utc).isoformat(), "claim_token": None})
     else:
         update.update({"status": "disputed", "claim_token": None})
     await _patch("match_history", {"id": f"eq.{m['id']}"}, update)
     invalidate_ratings()
+
+    if action == "confirm" and m.get("fixture_id"):
+        from app.routers import competitions as comp
+        await comp.on_match_confirmed({**merged, **update})
 
     me = (await _profiles([pid])).get(pid, {})
     asyncio.create_task(notify_profile(
@@ -286,19 +403,34 @@ async def respond(token: str, body: dict, authorization: str = Header("")):
     return {"status": update["status"], "match_id": m["id"]}
 
 
+@router.get("/pending/count")
+async def pending_count(profile_id: str = Query(...), authorization: str = Header("")):
+    await require_owner(profile_id, authorization)
+    rows = await _get("match_history", {
+        "or": f"(player2_profile_id.eq.{profile_id},player2b_profile_id.eq.{profile_id})",
+        "status": "eq.pending", "select": "id", "limit": "50"})
+    return {"count": len(rows)}
+
+
 @router.get("/pending")
 async def pending(profile_id: str = Query(...), authorization: str = Header("")):
     """Matches waiting for this profile to confirm, and ones it logged that are still waiting."""
     await require_owner(profile_id, authorization)
-    to_confirm = await _get("match_history", {"player2_profile_id": f"eq.{profile_id}", "status": "eq.pending",
-                                              "select": "*", "order": "created_at.desc", "limit": "30"})
+    to_confirm = await _get("match_history", {
+        "or": f"(player2_profile_id.eq.{profile_id},player2b_profile_id.eq.{profile_id})",
+        "status": "eq.pending", "select": "*", "order": "created_at.desc", "limit": "30"})
     waiting = await _get("match_history", {"logged_by": f"eq.{profile_id}", "status": "eq.pending",
                                            "select": "*", "order": "created_at.desc", "limit": "30"})
-    profs = await _profiles([m["player1_profile_id"] for m in to_confirm] + [m.get("player2_profile_id") for m in waiting])
+    ids = [i for m in to_confirm + waiting for i in _all_ids(m)]
+    profs = await _profiles(ids)
     for m in to_confirm:
         m["opponent"] = profs.get(m["player1_profile_id"], {})
+        m["team1"] = _people(m, profs, "p1")
+        m["team2"] = _people(m, profs, "p2")
     for m in waiting:
-        m["opponent"] = profs.get(m.get("player2_profile_id") or "", {}) or {"name": m.get("opponent_name") or "Opponent"}
+        m["team1"] = _people(m, profs, "p1")
+        m["team2"] = _people(m, profs, "p2")
+        m["opponent"] = (m["team2"] or [{"name": "Opponent"}])[0]
     return {"to_confirm": to_confirm, "waiting": waiting}
 
 
@@ -317,28 +449,26 @@ async def delete_pending(match_id: str, authorization: str = Header("")):
 
 # ── reads (confirmed matches only) ────────────────────────────────────────────
 
-def _result_for(m: dict, pid: str) -> str:
-    w = m.get("winner_profile_id")
-    return "draw" if w is None else ("win" if w == pid else "loss")
-
-
 @router.get("")
 async def get_match_history(profile_id: str = Query(...)):
     rows = await _get("match_history", {
-        "or": f"(player1_profile_id.eq.{profile_id},player2_profile_id.eq.{profile_id})",
-        "status": "eq.confirmed",
+        "or": _involved(profile_id), "status": "eq.confirmed",
         "select": "*", "order": "played_at.desc,created_at.desc", "limit": "100",
     })
     if not rows:
         return {"matches": [], "wins": 0, "losses": 0, "draws": 0}
-    opp_ids = [r["player2_profile_id"] if r["player1_profile_id"] == profile_id else r["player1_profile_id"] for r in rows]
-    profs = await _profiles(opp_ids)
+    profs = await _profiles([i for m in rows for i in _all_ids(m)])
     wins = losses = draws = 0
-    for r, opp in zip(rows, opp_ids):
-        r["opponent"] = profs.get(opp or "", {})
+    for r in rows:
+        me = _my_side(r, profile_id)
+        mine = _team(r, me) if me else []
+        other = "p2" if me == "p1" else "p1"
         r["result"] = _result_for(r, profile_id)
-        # show the score from THIS profile's point of view
-        if r["player2_profile_id"] == profile_id and r.get("score"):
+        r["format"] = r.get("format") or "singles"
+        r["partner"] = next((x for x in _people(r, profs, me or "p1") if x.get("id") != profile_id), None) if r["format"] == "doubles" else None
+        r["opponents"] = _people(r, profs, other)
+        r["opponent"] = (r["opponents"] or [{}])[0]
+        if me == "p2" and r.get("score"):
             r["score"] = flip_score(r["score"])
         wins += r["result"] == "win"; losses += r["result"] == "loss"; draws += r["result"] == "draw"
         r.pop("claim_token", None)
@@ -346,12 +476,15 @@ async def get_match_history(profile_id: str = Query(...)):
 
 
 @router.get("/stats")
-async def stats(profile_id: str = Query(...)):
+async def stats(profile_id: str = Query(...), fmt: str = Query("singles", alias="format")):
+    fmt = "doubles" if fmt == "doubles" else "singles"
     rows = await _get("match_history", {
-        "or": f"(player1_profile_id.eq.{profile_id},player2_profile_id.eq.{profile_id})",
-        "status": "eq.confirmed", "select": "*", "order": "played_at.desc,created_at.desc", "limit": "500",
+        "or": _involved(profile_id), "status": "eq.confirmed",
+        "select": "*", "order": "played_at.desc,created_at.desc", "limit": "500",
     })
-    ratings = await compute_ratings()
+    # one `or` filter per request, so the format split happens here
+    rows = [r for r in rows if ((r.get("format") or "singles") == "doubles") == (fmt == "doubles")]
+    ratings = await compute_ratings(fmt)
     mine = ratings.get(profile_id, {"rating": START_RATING, "games": 0})
 
     results = [(m, _result_for(m, profile_id)) for m in rows]
@@ -370,45 +503,51 @@ async def stats(profile_id: str = Query(...)):
 
     by_surface: dict = {}
     for m, r in decisive:
-        s = (m.get("surface") or "unknown").lower()
-        d = by_surface.setdefault(s, {"wins": 0, "losses": 0})
+        sfc = (m.get("surface") or "unknown").lower()
+        d = by_surface.setdefault(sfc, {"wins": 0, "losses": 0})
         d["wins" if r == "win" else "losses"] += 1
 
-    opp_ids = [m["player2_profile_id"] if m["player1_profile_id"] == profile_id else m["player1_profile_id"] for m, _ in decisive]
-    rivals: dict = {}
-    for (m, r), oid in zip(decisive, opp_ids):
-        if not oid:
-            continue
-        d = rivals.setdefault(oid, {"wins": 0, "losses": 0})
-        d["wins" if r == "win" else "losses"] += 1
-    top = sorted(rivals.items(), key=lambda kv: -(kv[1]["wins"] + kv[1]["losses"]))[:5]
+    # rivals (singles) / partners (doubles)
+    tally: dict = {}
+    for m, r in decisive:
+        me = _my_side(m, profile_id)
+        if fmt == "doubles":
+            others = [x for x in _team(m, me) if x != profile_id]
+        else:
+            others = _team(m, "p2" if me == "p1" else "p1")
+        for oid in others:
+            d = tally.setdefault(oid, {"wins": 0, "losses": 0})
+            d["wins" if r == "win" else "losses"] += 1
+    top = sorted(tally.items(), key=lambda kv: -(kv[1]["wins"] + kv[1]["losses"]))[:5]
     profs = await _profiles([k for k, _ in top])
-    rival_list = [{"profile": profs.get(k, {"id": k}), **v} for k, v in top]
+    people = [{"profile": profs.get(k, {"id": k}), **v} for k, v in top]
 
-    # city rank
-    me = (await _profiles([profile_id])).get(profile_id, {})
+    me_p = (await _profiles([profile_id])).get(profile_id, {})
     rank = None
-    if me.get("city") and mine["games"] > 0:
-        peers = await _get("sparring_profiles", {"city": f"ilike.{me['city']}", "select": "id", "limit": "1000"})
+    if me_p.get("city") and mine["games"] > 0:
+        peers = await _get("sparring_profiles", {"city": f"ilike.{me_p['city']}", "select": "id", "limit": "1000"})
         peer_ids = {p["id"] for p in peers}
         board = sorted([(pid, v["rating"]) for pid, v in ratings.items() if pid in peer_ids], key=lambda x: -x[1])
         rank = next((i + 1 for i, (pid, _) in enumerate(board) if pid == profile_id), None)
 
     return {
+        "format": fmt,
         "rating": mine["rating"], "rated_games": mine["games"], "provisional": mine["games"] < PROVISIONAL_GAMES,
         "played": len(decisive), "wins": wins, "losses": losses,
         "win_pct": round(100 * wins / len(decisive)) if decisive else None,
         "streak": streak, "last5": ["W" if r == "win" else "L" for _, r in decisive[:5]],
-        "surfaces": by_surface, "rivals": rival_list,
-        "city": me.get("city"), "city_rank": rank,
+        "surfaces": by_surface,
+        "rivals": people if fmt == "singles" else [], "partners": people if fmt == "doubles" else [],
+        "city": me_p.get("city"), "city_rank": rank,
     }
 
 
 @router.get("/leaderboard")
-async def leaderboard(city: Optional[str] = Query(None), limit: int = Query(25, le=100)):
-    ratings = await compute_ratings()
+async def leaderboard(city: Optional[str] = Query(None), limit: int = Query(25, le=100), fmt: str = Query("singles", alias="format")):
+    fmt = "doubles" if fmt == "doubles" else "singles"
+    ratings = await compute_ratings(fmt)
     if not ratings:
-        return {"players": []}
+        return {"players": [], "format": fmt}
     if city:
         peers = await _get("sparring_profiles", {"city": f"ilike.{city.strip()}", "select": "id,name,photo_url,city,level,handle", "limit": "1000"})
         pool = {p["id"]: p for p in peers if p["id"] in ratings}
@@ -416,7 +555,7 @@ async def leaderboard(city: Optional[str] = Query(None), limit: int = Query(25, 
         top_ids = [k for k, _ in sorted(ratings.items(), key=lambda kv: -kv[1]["rating"])[:200]]
         pool = await _profiles(top_ids)
     ranked = sorted(pool.values(), key=lambda p: -ratings[p["id"]]["rating"])[:limit]
-    return {"players": [
+    return {"format": fmt, "players": [
         {**p, "rating": ratings[p["id"]]["rating"], "games": ratings[p["id"]]["games"],
          "provisional": ratings[p["id"]]["games"] < PROVISIONAL_GAMES, "rank": i + 1}
         for i, p in enumerate(ranked)
@@ -430,19 +569,22 @@ async def card(match_id: str):
     if not rows:
         raise HTTPException(404, "Match not found")
     m = rows[0]
-    profs = await _profiles([m["player1_profile_id"], m["player2_profile_id"]])
-    ratings = await compute_ratings()
-    at_match = _rating_cache.get("after", {}).get(match_id, {})   # rating right after THIS match, not today's
-    def side(pid):
-        p = profs.get(pid, {})
-        return {"id": pid, "name": p.get("name", "Player"), "photo_url": p.get("photo_url"), "city": p.get("city"),
-                "rating": at_match.get(pid, ratings.get(pid, {}).get("rating", START_RATING))}
-    w = m.get("winner_profile_id")
+    fmt = m.get("format") or "singles"
+    profs = await _profiles(_all_ids(m))
+    await compute_ratings(fmt)
+    at_match = _rating_cache[fmt if fmt == "doubles" else "singles"].get("after", {}).get(match_id, {})   # rating right after THIS match
+
+    def dress(people):
+        return [{**p, "rating": at_match.get(p["id"]) if p.get("id") else None} for p in people]
+
+    team1, team2 = dress(_people(m, profs, "p1")), dress(_people(m, profs, "p2"))
+    ws = _winner_side(m)
     return {
         "id": m["id"], "score": m.get("score"), "sets": parse_score(m.get("score") or "") or [],
-        "surface": m.get("surface"), "played_at": m.get("played_at"), "format": m.get("format"),
-        "player1": side(m["player1_profile_id"]), "player2": side(m["player2_profile_id"]),
-        "winner": "p1" if w == m["player1_profile_id"] else ("p2" if w == m["player2_profile_id"] else None),
+        "surface": m.get("surface"), "played_at": m.get("played_at"), "format": fmt,
+        "team1": team1, "team2": team2,
+        "player1": team1[0] if team1 else {}, "player2": team2[0] if team2 else {},
+        "winner": ws,
     }
 
 
@@ -452,11 +594,12 @@ async def get_h2h(player1: str = Query(...), player2: str = Query(...)):
         "or": f"(and(player1_profile_id.eq.{player1},player2_profile_id.eq.{player2}),and(player1_profile_id.eq.{player2},player2_profile_id.eq.{player1}))",
         "status": "eq.confirmed", "select": "*", "order": "played_at.desc", "limit": "50",
     })
+    rows = [r for r in rows if (r.get("format") or "singles") != "doubles"]
     p1_wins = p2_wins = draws = 0
     for r in rows:
-        w = r.get("winner_profile_id")
-        if w is None: draws += 1
-        elif w == player1: p1_wins += 1
+        res = _result_for(r, player1)
+        if res == "draw": draws += 1
+        elif res == "win": p1_wins += 1
         else: p2_wins += 1
         r.pop("claim_token", None)
     return {"total": len(rows), "player1_wins": p1_wins, "player2_wins": p2_wins, "draws": draws, "matches": rows}
