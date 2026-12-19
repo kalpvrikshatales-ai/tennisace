@@ -112,7 +112,7 @@ def flip_score(score: str) -> str:
 
 # ── rating (Elo replay of confirmed matches) ──────────────────────────────────
 
-_rating_cache: dict = {"at": 0.0, "data": {}}
+_rating_cache: dict = {"at": 0.0, "data": {}, "after": {}}
 
 
 def invalidate_ratings() -> None:
@@ -125,11 +125,12 @@ async def compute_ratings() -> dict:
         return _rating_cache["data"]
     rows = await _get("match_history", {
         "status": "eq.confirmed",
-        "select": "player1_profile_id,player2_profile_id,winner_profile_id,played_at,created_at",
+        "select": "id,player1_profile_id,player2_profile_id,winner_profile_id,played_at,created_at",
         "order": "played_at.asc,created_at.asc",
         "limit": "20000",
     })
     ratings: dict = {}
+    after: dict = {}   # match id -> each player's rating right after that match
     for r in rows:
         a, b, w = r.get("player1_profile_id"), r.get("player2_profile_id"), r.get("winner_profile_id")
         if not a or not b or w not in (a, b):
@@ -142,8 +143,9 @@ async def compute_ratings() -> dict:
         rb["rating"] += K_FACTOR * ((1 - sa) - (1 - ea))
         ra["games"] += 1
         rb["games"] += 1
+        after[r["id"]] = {a: int(round(ra["rating"])), b: int(round(rb["rating"]))}
     data = {k: {"rating": int(round(v["rating"])), "games": v["games"]} for k, v in ratings.items()}
-    _rating_cache.update({"at": time.time(), "data": data})
+    _rating_cache.update({"at": time.time(), "data": data, "after": after})
     return data
 
 
@@ -430,10 +432,11 @@ async def card(match_id: str):
     m = rows[0]
     profs = await _profiles([m["player1_profile_id"], m["player2_profile_id"]])
     ratings = await compute_ratings()
+    at_match = _rating_cache.get("after", {}).get(match_id, {})   # rating right after THIS match, not today's
     def side(pid):
         p = profs.get(pid, {})
         return {"id": pid, "name": p.get("name", "Player"), "photo_url": p.get("photo_url"), "city": p.get("city"),
-                "rating": ratings.get(pid, {}).get("rating", START_RATING)}
+                "rating": at_match.get(pid, ratings.get(pid, {}).get("rating", START_RATING))}
     w = m.get("winner_profile_id")
     return {
         "id": m["id"], "score": m.get("score"), "sets": parse_score(m.get("score") or "") or [],
