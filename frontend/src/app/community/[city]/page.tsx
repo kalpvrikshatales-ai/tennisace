@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import CityProgressClient from './CityProgressClient'
+import CityContent from './CityContent'
 import { SITE } from '@/lib/site'
 
 const BACKEND = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
@@ -37,5 +38,10 @@ export async function generateMetadata({ params }: { params: { city: string } })
 export default async function CityProgressPage({ params }: { params: { city: string } }) {
   const city = decodeURIComponent(params.city)
   const data = await getCityData(city)
-  return <CityProgressClient city={city} initialData={data} />
+  return (
+    <>
+      <CityProgressClient city={city} initialData={data} />
+      <CityContent city={city} />
+    </>
+  )
 }

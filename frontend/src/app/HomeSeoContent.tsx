@@ -42,6 +42,12 @@ export default function HomeSeoContent() {
         ))}
         {' '}— or <Link href="/community" style={{ color: 'var(--accent)', fontWeight: 700 }}>join the waitlist for your city</Link>.
       </p>
+      <p style={{ fontSize: 15, margin: '0 0 28px' }}>
+        Guides:{' '}
+        <Link href="/guides/find-a-tennis-partner" style={{ color: 'var(--accent)', fontWeight: 700 }}>how to find a tennis partner</Link>,{' '}
+        <Link href="/guides/choose-a-tennis-coach" style={{ color: 'var(--accent)', fontWeight: 700 }}>how to choose a coach</Link>,{' '}
+        <Link href="/guides/tennis-levels-explained" style={{ color: 'var(--accent)', fontWeight: 700 }}>tennis levels explained</Link>.
+      </p>
       <h3 style={{ color: 'var(--text)', fontSize: 18, fontWeight: 800, margin: '0 0 12px' }}>Frequently asked questions</h3>
       {FAQ.map(f => (
         <details key={f.q} style={{ borderTop: '1px solid var(--border)', padding: '14px 0' }}>
