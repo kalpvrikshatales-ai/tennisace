@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ta-v5'
+const CACHE_VERSION = 'ta-v6'
 const CACHE_NAME = `tennisace-${CACHE_VERSION}`
 
 // Assets to cache on install
@@ -67,13 +67,13 @@ self.addEventListener('push', (event) => {
   const data = event.data?.json() ?? {}
   const title = data.title ?? 'TennisAce'
   const options = {
-    body: data.body ?? 'Live scores updated',
-    icon: '/apple-icon',
-    badge: '/apple-icon',
+    body: data.body ?? 'You have a new update',
+    icon: '/icon-192.png',
+    badge: '/favicon-32.png',
     tag: data.tag ?? 'tennisace',
     renotify: true,
     data: { url: data.url ?? '/' },
-    actions: [{ action: 'open', title: 'View Scores' }],
+    actions: [{ action: 'open', title: 'Open' }],
   }
   event.waitUntil(self.registration.showNotification(title, options))
 })
@@ -84,7 +84,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     clients.matchAll({ type: 'window' }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url === url && 'focus' in client) return client.focus()
+        if ('focus' in client) {
+          if ('navigate' in client) client.navigate(url)
+          return client.focus()
+        }
       }
       if (clients.openWindow) return clients.openWindow(url)
     })

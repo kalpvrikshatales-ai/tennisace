@@ -11,6 +11,7 @@ import SparringShell from '../SparringShell'
 import MediaGallery from '@/components/MediaGallery'
 import SafetyMenu from '@/components/SafetyMenu'
 import ProfileChecklist from '@/components/ProfileChecklist'
+import NotifyPrompt from '@/components/NotifyPrompt'
 import CityPicker from '@/components/CityPicker'
 import { primaryButtonStyle, IconRing } from '@/components/CardKit'
 
@@ -1592,6 +1593,7 @@ export default function SparringProfilePage() {
                 )
               })()}
 
+              {isOwn && <NotifyPrompt />}
               {isOwn && <ProfileChecklist profile={profile as any} />}
               <div id="gallery"><MediaGallery profileId={id} isOwn={isOwn} /></div>
 

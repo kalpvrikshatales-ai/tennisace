@@ -2,12 +2,14 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from typing import Optional
 from pydantic import BaseModel
 import uuid
+import asyncio
 import re
 import os
 import httpx
 import resend
 from app.services.db import _headers, _ready, SUPABASE_URL
 from app.services.auth import caller_email, require_owner
+from app.routers.push import notify_profile, notify_email
 
 resend.api_key = os.getenv("RESEND_API_KEY", "")
 FROM = "TennisAce <noreply@tennisace.live>"
@@ -414,6 +416,7 @@ async def create_request(body: SparringRequestCreate, authorization: str = Heade
         """,
     )
 
+    asyncio.create_task(notify_profile(str(body.to_profile_id), "New invite 🎾", f"{requester_name} from {requester_city} wants to play with you", "/sparring/my-requests", "invite"))
     return result
 
 
@@ -536,6 +539,9 @@ async def update_request(request_id: str, body: dict, authorization: str = Heade
                 "id": f"eq.{request_id}", "select": "requester_name", "limit": 1,
             })
             requester_name = req_detail[0].get("requester_name", "Your partner") if req_detail else "Your partner"
+
+        if from_email:
+            asyncio.create_task(notify_email(from_email, "Invite accepted 🎾", f"{owner_name} accepted your invite. Say hi!", f"/sparring/chat/{request_id}", f"chat-{request_id}"))
 
         wa_from = f"https://wa.me/{from_phone.lstrip('+').replace(' ', '')}" if from_phone else None
         wa_to   = f"https://wa.me/{to_phone.lstrip('+').replace(' ', '')}"   if to_phone   else None

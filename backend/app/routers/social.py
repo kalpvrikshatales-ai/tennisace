@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Header, HTTPException, Query
+import asyncio
 import httpx
 from app.services.db import _headers, _ready, SUPABASE_URL
 from app.services.auth import require_owner
+from app.routers.push import notify_profile
 
 router = APIRouter()
 BASE = f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else ""
@@ -41,6 +43,11 @@ async def follow(body: dict, authorization: str = Header(default="")):
         )
         if r.status_code not in (200, 201, 204):
             raise HTTPException(r.status_code, r.text)
+    try:
+        who = await _get("sparring_profiles", {"id": f"eq.{follower_id}", "select": "name", "limit": 1})
+        asyncio.create_task(notify_profile(following_id, "New follower", f"{(who[0].get('name') if who else 'Someone')} started following you", f"/sparring/{follower_id}", f"follow-{follower_id}"))
+    except Exception:
+        pass
     return {"ok": True}
 
 

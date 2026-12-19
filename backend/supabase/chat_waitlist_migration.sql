@@ -25,3 +25,17 @@ alter table messages enable row level security;
 alter table waitlist enable row level security;
 
 notify pgrst, 'reload schema';
+
+-- Push notifications: link each device subscription to the signed-in user's email
+create table if not exists push_subscriptions (
+  id            uuid primary key default gen_random_uuid(),
+  endpoint      text,
+  subscription  jsonb,
+  created_at    timestamptz default now()
+);
+-- remove duplicate devices so the unique index can be created
+delete from push_subscriptions a using push_subscriptions b where a.ctid < b.ctid and a.endpoint = b.endpoint;
+alter table push_subscriptions add column if not exists email text;
+create unique index if not exists idx_push_subscriptions_endpoint on push_subscriptions(endpoint);
+create index if not exists idx_push_subscriptions_email on push_subscriptions(email);
+notify pgrst, 'reload schema';

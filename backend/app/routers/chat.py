@@ -1,7 +1,9 @@
 """In-app chat between two people once an invite has been ACCEPTED, plus the city waitlist."""
+import asyncio
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query
 from app.services.auth import caller_email
+from app.routers.push import notify_profile, notify_email
 from app.services.db import _headers, _ready, SUPABASE_URL
 
 router = APIRouter()
@@ -93,6 +95,10 @@ async def send_message(request_id: str, body: dict, authorization: str = Header(
     if r.status_code not in (200, 201):
         raise HTTPException(500, "Could not send")
     m = r.json()[0]
+    snippet = text if len(text) <= 80 else text[:77] + "…"
+    title = f"{p['me'].get('name') or 'New message'}"
+    other_email = (p["other"].get("email") or "").lower()
+    asyncio.create_task(notify_email(other_email, title, snippet, f"/sparring/chat/{request_id}", f"chat-{request_id}"))
     return {"id": m["id"], "body": m["body"], "created_at": m["created_at"], "mine": True}
 
 

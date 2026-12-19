@@ -1,4 +1,6 @@
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+import { authFetch } from '@/lib/session'
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'https://tennisace.onrender.com'
 const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY ?? ''
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -24,11 +26,12 @@ export async function registerPush(): Promise<boolean> {
       applicationServerKey: urlBase64ToUint8Array(VAPID_KEY),
     })
 
-    await fetch(`${API}/push/subscribe`, {
+    const res = await authFetch(`${API}/push/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(sub.toJSON()),
     })
+    if (!res.ok) return false
 
     return true
   } catch (e) {
