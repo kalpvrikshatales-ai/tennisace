@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import WaitlistForm from '@/components/WaitlistForm'
 import Link from 'next/link'
 
 export const revalidate = 300
@@ -164,8 +165,9 @@ export default function CommunityPage() {
       {/* Bottom CTA */}
       <div style={{ textAlign: 'center', padding: '0 24px 60px', animation: 'fade-up 0.5s ease 0.4s both' }}>
         <p style={{ color: 'var(--text-2)', fontSize: 13, margin: '0 0 16px' }}>
-          Want your city? Let us know.
+          Not in your city yet? Join the waitlist.
         </p>
+        <div style={{ marginBottom: 28 }}><WaitlistForm /></div>
         <Link href="/sparring/create"
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,

@@ -34,3 +34,9 @@ export function handleAuthFailure(status: number): boolean {
   }
   return false
 }
+
+/** fetch() that also proves who the caller is. */
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = await authHeaders((init.headers as Record<string, string>) ?? {})
+  return fetch(url, { ...init, headers })
+}

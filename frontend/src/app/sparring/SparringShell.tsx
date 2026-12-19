@@ -1,14 +1,12 @@
 'use client'
 
 import { useTheme } from '@/hooks/useTheme'
-import SparringBottomBar from './SparringBottomBar'
 
 export default function SparringShell({ children }: { children: React.ReactNode }) {
   const { isDark } = useTheme()
   return (
-    <div className={`sparring-root${isDark ? '' : ' light'}`}>
+    <div className={`sparring-root${isDark ? '' : ' light'} pb-nav md:pb-0`}>
       {children}
-      <SparringBottomBar />
     </div>
   )
 }

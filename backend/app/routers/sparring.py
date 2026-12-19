@@ -362,7 +362,17 @@ class SparringRequestCreate(BaseModel):
     from_phone:      Optional[str] = None
 
 @router.post("/requests", status_code=201)
-async def create_request(body: SparringRequestCreate):
+async def create_request(body: SparringRequestCreate, authorization: str = Header(default="")):
+    caller = await caller_email(authorization)
+    body.from_email = caller           # never trust a client-supplied sender address
+    # no invites across a block, in either direction
+    me = await _get("sparring_profiles", {"email": f"eq.{caller}", "select": "id", "limit": 1})
+    if me:
+        mine = me[0]["id"]
+        hit = await _get("blocks", {"or": f"(and(blocker_id.eq.{mine},blocked_id.eq.{body.to_profile_id}),and(blocker_id.eq.{body.to_profile_id},blocked_id.eq.{mine}))", "select": "blocker_id", "limit": 1})
+        if hit:
+            raise HTTPException(403, "You can't send an invite to this person")
+        body.from_profile_id = uuid.UUID(mine)
     requester_name = body.requester_name.strip()
     requester_city = body.requester_city.strip()
     if not requester_name or not requester_city:
@@ -410,7 +420,9 @@ async def create_request(body: SparringRequestCreate):
 # ── GET /sparring/requests/received ──────────────────────────────────────────
 
 @router.get("/requests/received")
-async def get_received_requests(email: str = Query(...)):
+async def get_received_requests(email: str = Query(...), authorization: str = Header(default="")):
+    if email.strip().lower() != await caller_email(authorization):
+        raise HTTPException(403, "You can only view your own requests")
     # Find all profiles owned by this email address
     profile_rows = await _get("sparring_profiles", {
         "email":  f"eq.{email}",
@@ -448,7 +460,9 @@ async def get_received_requests(email: str = Query(...)):
 # ── GET /sparring/requests/sent ───────────────────────────────────────────────
 
 @router.get("/requests/sent")
-async def get_sent_requests(email: str = Query(...)):
+async def get_sent_requests(email: str = Query(...), authorization: str = Header(default="")):
+    if email.strip().lower() != await caller_email(authorization):
+        raise HTTPException(403, "You can only view your own requests")
     requests = await _get("sparring_requests", {
         "from_email": f"eq.{email}",
         "select":     "id,to_profile_id,requester_name,requester_city,status,created_at",
@@ -480,10 +494,14 @@ async def get_sent_requests(email: str = Query(...)):
 # ── PUT /sparring/requests/{id} ───────────────────────────────────────────────
 
 @router.put("/requests/{request_id}")
-async def update_request(request_id: str, body: dict):
+async def update_request(request_id: str, body: dict, authorization: str = Header(default="")):
     status = body.get("status")
     if status not in ("accepted", "declined"):
         raise HTTPException(422, "status must be 'accepted' or 'declined'")
+    target = await _get("sparring_requests", {"id": f"eq.{request_id}", "select": "to_profile_id", "limit": 1})
+    if not target:
+        raise HTTPException(404, "Request not found")
+    await require_owner(target[0]["to_profile_id"], authorization)   # only the invited person can respond
 
     # Fetch request before patching so we have profile id, from_phone, from_email
     req_rows = await _get("sparring_requests", {
@@ -522,7 +540,7 @@ async def update_request(request_id: str, body: dict):
         wa_from = f"https://wa.me/{from_phone.lstrip('+').replace(' ', '')}" if from_phone else None
         wa_to   = f"https://wa.me/{to_phone.lstrip('+').replace(' ', '')}"   if to_phone   else None
 
-        def _phone_line(phone: str | None, wa: str | None) -> str:
+        def _phone_line(phone, wa) -> str:
             if not phone:
                 return "<p style='color:#555'>No phone number provided.</p>"
             link = f'<a href="{wa}" style="color:#39FF14">Message on WhatsApp →</a>' if wa else ""

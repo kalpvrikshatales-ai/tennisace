@@ -19,10 +19,9 @@ const SIDEBAR_CITIES = [
 type NavItem = { icon: string; label: string; href: string }
 
 const NAV: NavItem[] = [
-  { icon: '🏠', label: 'Home',           href: '/' },
-  { icon: '🤝', label: 'Find a Partner', href: '/sparring' },
-  { icon: '🎾', label: 'Play',           href: '/play' },
-  { icon: '🏘️', label: 'Community',     href: '/community' },
+  { icon: '🔎', label: 'Discover',   href: '/sparring' },
+  { icon: '🏘️', label: 'Community', href: '/community' },
+  { icon: '👤', label: 'Profile',    href: '/sparring/profile' },
 ]
 
 // ─── Single nav item ──────────────────────────────────────────────────────────
@@ -89,8 +88,12 @@ function SidebarPanel({ onClose }: { onClose?: () => void }) {
   }, [])
 
   function isActive(item: NavItem): boolean {
-    if (item.href === '/') return pathname === '/'
-    return pathname === item.href || pathname.startsWith(item.href + '/')
+    const own = typeof window !== 'undefined' ? localStorage.getItem('sparring_profile_id') : null
+    const isProfile = pathname === '/profile' || pathname === '/sparring/profile' ||
+      pathname.startsWith('/sparring/my-requests') || (!!own && pathname === `/sparring/${own}`)
+    if (item.label === 'Profile')   return isProfile
+    if (item.label === 'Community') return pathname === '/community' || pathname.startsWith('/community/')
+    return !isProfile && (pathname === '/' || pathname.startsWith('/sparring') || pathname.startsWith('/play') || pathname.startsWith('/p/'))
   }
 
   function handleNav() {

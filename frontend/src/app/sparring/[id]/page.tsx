@@ -1,6 +1,6 @@
 'use client'
 
-import { authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
+import { authFetch, authHeaders, handleAuthFailure, saveSessionToken } from '@/lib/session'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase'
 import SparringShell from '../SparringShell'
 import MediaGallery from '@/components/MediaGallery'
 import SafetyMenu from '@/components/SafetyMenu'
+import ProfileChecklist from '@/components/ProfileChecklist'
 import CityPicker from '@/components/CityPicker'
 import { primaryButtonStyle, IconRing } from '@/components/CardKit'
 
@@ -333,8 +334,8 @@ function PartnersTab({ profileId }: { profileId: string }) {
     const email = localStorage.getItem('sparring_email')
     if (!email) { setLoading(false); return }
     Promise.all([
-      fetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
-      fetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
     ]).then(([rec, sent]) => {
       const list: any[] = []
       for (const r of (rec.requests??[])) {
@@ -392,8 +393,8 @@ function RequestsTab({ email }: { email?: string }) {
   useEffect(() => {
     if (!email) { setLoading(false); return }
     Promise.all([
-      fetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
-      fetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
     ]).then(([rec, s]) => {
       setReceived(rec.requests??[])
       setSent(s.requests??[])
@@ -403,7 +404,7 @@ function RequestsTab({ email }: { email?: string }) {
   async function accept(id: string) {
     setActing(id)
     try {
-      const res = await fetch(`${BACKEND}/sparring/requests/${id}`, {
+      const res = await authFetch(`${BACKEND}/sparring/requests/${id}`, {
         method:'PUT', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ status:'accepted' }),
       })
@@ -417,7 +418,7 @@ function RequestsTab({ email }: { email?: string }) {
   async function decline(id: string) {
     setActing(id)
     try {
-      const res = await fetch(`${BACKEND}/sparring/requests/${id}`, {
+      const res = await authFetch(`${BACKEND}/sparring/requests/${id}`, {
         method:'PUT', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ status:'declined' }),
       })
@@ -524,7 +525,7 @@ function RequestModal({ profile, onClose }: { profile: Profile; onClose: () => v
     try {
       const ownId    = localStorage.getItem('sparring_profile_id')
       const ownEmail = localStorage.getItem('sparring_email')
-      const res = await fetch(`${BACKEND}/sparring/requests`, {
+      const res = await authFetch(`${BACKEND}/sparring/requests`, {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
           to_profile_id: profile.id, from_phone: phone.trim(),
@@ -1155,8 +1156,8 @@ export default function SparringProfilePage() {
     const email = localStorage.getItem('sparring_email')
     if (!email) return
     Promise.all([
-      fetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
-      fetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(email)}`).then(r=>r.ok?r.json():{requests:[]}),
+      authFetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(email)}`    ).then(r=>r.ok?r.json():{requests:[]}),
     ]).then(([rec, sent]) => {
       const n =
         (rec.requests??[]).filter((r:any)=>r.status==='accepted').length +
@@ -1339,9 +1340,9 @@ export default function SparringProfilePage() {
             <div style={{ display:'flex', gap:8, paddingBottom:4 }}>
               {isOwn ? (
                 <>
-                  <Link href={`/sparring/edit/${id}`}
+                  <Link href="/sparring/my-requests"
                     style={{ background:'transparent', border:'1px solid var(--sr-border)', borderRadius:10, color:'var(--sr-text-2)', fontWeight:700, fontSize:13, padding:'9px 14px', textDecoration:'none', whiteSpace:'nowrap', minHeight:44, display:'flex', alignItems:'center' }}>
-                    Settings
+                    📬 Requests
                   </Link>
                   <Link href={`/sparring/edit/${id}`}
                     style={{ background:'var(--sr-accent)', border:'none', borderRadius:10, color:'var(--sr-on-acc)', fontWeight:800, fontSize:13, padding:'9px 16px', textDecoration:'none', whiteSpace:'nowrap', minHeight:44, display:'flex', alignItems:'center' }}>
@@ -1591,7 +1592,8 @@ export default function SparringProfilePage() {
                 )
               })()}
 
-              <MediaGallery profileId={id} isOwn={isOwn} />
+              {isOwn && <ProfileChecklist profile={profile as any} />}
+              <div id="gallery"><MediaGallery profileId={id} isOwn={isOwn} /></div>
 
               <VideoSection videoUrl={(profile as any).video_url} isOwn={isOwn} onEdit={() => setEditField(VIDEO_FIELD)} />
 

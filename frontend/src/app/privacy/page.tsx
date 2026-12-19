@@ -56,6 +56,9 @@ export default function PrivacyPage() {
         <Li><strong style={{ color: 'var(--text)' }}>City and country</strong> — to connect you with nearby players and coaches</Li>
         <Li><strong style={{ color: 'var(--text)' }}>Profile photo</strong> — displayed on your public profile</Li>
         <Li><strong style={{ color: 'var(--text)' }}>Tennis preferences</strong> — level, surfaces, play style, availability, and similar details you choose to provide</Li>
+        <Li><strong style={{ color: 'var(--text)' }}>Photos and videos you upload</strong> — shown on your public profile so other players can see you play; you can delete any item at any time</Li>
+        <Li><strong style={{ color: 'var(--text)' }}>Messages</strong> — chats with players whose invite you have accepted; visible only to the two people in the conversation</Li>
+        <Li><strong style={{ color: 'var(--text)' }}>Reports and blocks</strong> — records of reports you make about other users and people you block, used to keep the community safe</Li>
         <Li><strong style={{ color: 'var(--text)' }}>Match history and play requests</strong> — records of requests you send or receive through the platform</Li>
       </ul>
       <P>
@@ -87,7 +90,7 @@ export default function PrivacyPage() {
 
       <H2>6. Data Retention</H2>
       <P>
-        Profile data is retained until you delete your account. After account deletion, we remove your personal data within 30 days, except where retention is required by law or for legitimate business purposes such as fraud prevention.
+        You can delete your account yourself at any time at <a href="/delete-account" style={{ color: 'var(--accent)' }}>tennisace.live/delete-account</a> (or from your profile). This immediately removes your profile, photos, videos, follows and messages. Profile data is otherwise retained until you delete your account. After account deletion, we remove your personal data within 30 days, except where retention is required by law or for legitimate business purposes such as fraud prevention.
       </P>
 
       <H2>7. Cookies & Analytics</H2>

@@ -1,5 +1,7 @@
 'use client'
 
+import { authFetch, handleAuthFailure } from '@/lib/session'
+
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -60,6 +62,12 @@ function ReceivedCard({ req, onAccept, onDecline, acting }: {
         </span>
       </div>
       {req.status === 'accepted' && <ContactReveal phone={req.from_phone} label="Their number" />}
+      {req.status === 'accepted' && (
+        <Link href={`/sparring/chat/${req.id}`}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, minHeight: 44, borderRadius: 8, background: 'var(--sr-accent)', color: 'var(--sr-on-acc)', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}>
+          💬 Chat
+        </Link>
+      )}
       {req.status === 'pending' && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button onClick={() => onDecline(req.id)} disabled={!!acting}
@@ -91,6 +99,12 @@ function SentCard({ req }: { req: Request }) {
         </span>
       </div>
       {req.status === 'accepted' && <ContactReveal phone={p?.phone} label="Their number" />}
+      {req.status === 'accepted' && (
+        <Link href={`/sparring/chat/${req.id}`}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10, minHeight: 44, borderRadius: 8, background: 'var(--sr-accent)', color: 'var(--sr-on-acc)', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}>
+          💬 Chat
+        </Link>
+      )}
     </div>
   )
 }
@@ -109,9 +123,10 @@ export default function MyRequestsPage() {
     setLoading(true); setFetchError('')
     try {
       const [recRes, sentRes] = await Promise.all([
-        fetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(em)}`),
-        fetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(em)}`),
+        authFetch(`${BACKEND}/sparring/requests/received?email=${encodeURIComponent(em)}`),
+        authFetch(`${BACKEND}/sparring/requests/sent?email=${encodeURIComponent(em)}`),
       ])
+      if (handleAuthFailure(recRes.status) || handleAuthFailure(sentRes.status)) return
       setReceived(recRes.ok  ? (await recRes.json()).requests  ?? [] : [])
       setSent(    sentRes.ok ? (await sentRes.json()).requests ?? [] : [])
     } catch { setFetchError('Could not load requests. Try again.') }
@@ -138,7 +153,7 @@ export default function MyRequestsPage() {
   async function handleAccept(requestId: string) {
     setActing(requestId)
     try {
-      const res = await fetch(`${BACKEND}/sparring/requests/${requestId}`, {
+      const res = await authFetch(`${BACKEND}/sparring/requests/${requestId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'accepted' }),
       })
@@ -151,7 +166,7 @@ export default function MyRequestsPage() {
   async function handleDecline(requestId: string) {
     setActing(requestId)
     try {
-      const res = await fetch(`${BACKEND}/sparring/requests/${requestId}`, {
+      const res = await authFetch(`${BACKEND}/sparring/requests/${requestId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'declined' }),
       })
