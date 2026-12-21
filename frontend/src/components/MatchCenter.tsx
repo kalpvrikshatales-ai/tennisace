@@ -37,6 +37,34 @@ export function ShareCardButton({ matchId, compact }: { matchId: string; compact
   )
 }
 
+// ── One-tap rematch: asks your opponent to play again (chat if you already have one, else an invite) ───
+export function RematchButton({ matchId }: { matchId: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'chat' | 'invite' | 'again' | 'error'>('idle')
+  const [chatId, setChatId] = useState('')
+  const [note, setNote] = useState('')
+  async function ask() {
+    setState('busy')
+    try {
+      const res = await authFetch(`${BACKEND}/match-history/rematch/${matchId}`, { method: 'POST' })
+      if (handleAuthFailure(res.status)) return
+      const d = await res.json().catch(() => ({}))
+      if (res.ok) { setChatId(d.request_id || ''); setState(d.mode === 'chat' ? 'chat' : 'invite'); return }
+      if (res.status === 409) { setState('again'); return }
+      setNote(typeof d.detail === 'string' ? d.detail : 'Could not send'); setState('error')
+    } catch { setNote('Network error'); setState('error') }
+  }
+  const pill: React.CSSProperties = { borderRadius: 8, fontWeight: 800, fontSize: 11, padding: '6px 10px', whiteSpace: 'nowrap' }
+  if (state === 'chat') return <Link href={`/sparring/chat/${chatId}`} style={{ ...pill, color: 'var(--accent)', border: '1px solid var(--accent)', textDecoration: 'none' }}>Asked ✓ Open chat</Link>
+  if (state === 'invite') return <span style={{ ...pill, color: 'var(--accent)', border: '1px solid var(--accent)' }}>Invite sent ✓</span>
+  if (state === 'again') return <span style={{ ...pill, ...muted, border: '1px solid var(--sr-border)' }}>Already asked</span>
+  return (
+    <button onClick={ask} disabled={state === 'busy'} title={state === 'error' ? note : 'Ask for a rematch'}
+      style={{ ...pill, background: 'transparent', border: `1px solid ${state === 'error' ? '#f87171' : 'var(--sr-border)'}`, color: state === 'error' ? '#f87171' : 'var(--sr-text)', cursor: 'pointer' }}>
+      {state === 'busy' ? '…' : state === 'error' ? 'Retry' : '↻ Rematch'}
+    </button>
+  )
+}
+
 // ── Pick a player: someone on TennisAce, or just a name (they get an invite link) ───
 type Pick = { profile: any | null; guest: string }
 const emptyPick = (): Pick => ({ profile: null, guest: '' })
@@ -492,7 +520,10 @@ export default function MatchCenter({ profileId, isOwn }: { profileId: string; i
                       {m.surface ? ` · ${m.surface}` : ''}{m.competition_id ? ' · 🏆' : ''} · {m.played_at ? new Date(m.played_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
                     </p>
                   </div>
-                  <ShareCardButton matchId={m.id} compact />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'stretch' }}>
+                    <ShareCardButton matchId={m.id} compact />
+                    {isOwn && m.format !== 'doubles' && opp.id ? <RematchButton matchId={m.id} /> : null}
+                  </div>
                 </div>
               )
             })}

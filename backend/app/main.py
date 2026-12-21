@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
-from app.routers import matches, players, tournaments, results, push, news, votes, admin, sparring, play_requests, match_history, coach_inquiries, social, safety, media, chat, competitions
+from app.routers import matches, players, tournaments, results, push, news, votes, admin, sparring, play_requests, match_history, coach_inquiries, social, safety, media, chat, competitions, recap
 from app.routers.referrals import router as referrals_router, redirect_router as referral_redirect_router
 from app.services.notifier import start_notifier
 import asyncio
@@ -31,7 +31,12 @@ if sentry_dsn:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Notifier disabled — was spawning DB write tasks every 5 min causing OOM on free tier
-    yield
+    # Weekly recap: sleeps almost all the time (one cheap check an hour), safe on the free tier
+    recap_task = asyncio.create_task(recap.recap_loop())
+    try:
+        yield
+    finally:
+        recap_task.cancel()
 
 app = FastAPI(title="TennisAce API", description="tennisace.live", version="1.0.0", lifespan=lifespan)
 
@@ -65,6 +70,7 @@ app.include_router(safety.router, prefix="/safety", tags=["safety"])
 app.include_router(media.router, prefix="/media", tags=["media"])
 app.include_router(chat.router, prefix="/chat", tags=["chat"])
 app.include_router(competitions.router, prefix="/competitions", tags=["competitions"])
+app.include_router(recap.router, prefix="/recap", tags=["recap"])
 app.include_router(referrals_router, prefix="/referrals", tags=["referrals"])
 app.include_router(referral_redirect_router, prefix="/r", tags=["referrals"])
 

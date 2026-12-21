@@ -7,16 +7,16 @@ import asyncio
 import re
 import secrets
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Query
 
-from app.services.auth import require_owner
+from app.services.auth import caller_email, require_owner
 from app.services.cities import city_params
 from app.services.db import _headers, _ready, SUPABASE_URL
-from app.routers.push import notify_profile
+from app.routers.push import notify_profile, notify_email
 
 router = APIRouter()
 BASE = f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else ""
@@ -604,3 +604,55 @@ async def get_h2h(player1: str = Query(...), player2: str = Query(...)):
         else: p2_wins += 1
         r.pop("claim_token", None)
     return {"total": len(rows), "player1_wins": p1_wins, "player2_wins": p2_wins, "draws": draws, "matches": rows}
+
+
+# ── POST /match-history/rematch/{id} : one tap "play again" ──────────────────
+
+@router.post("/rematch/{match_id}")
+async def rematch(match_id: str, authorization: str = Header("")):
+    """Ask the opponent of a confirmed singles match to play again.
+    If you two already have an open chat the ask goes there; otherwise it is a normal invite."""
+    me_email = await caller_email(authorization)
+    rows = await _get("match_history", {"id": f"eq.{match_id}", "status": "eq.confirmed", "select": "*", "limit": "1"})
+    if not rows:
+        raise HTTPException(404, "Match not found")
+    m = rows[0]
+    if (m.get("format") or "singles") != "singles":
+        raise HTTPException(422, "Rematch is for singles matches")
+    p1, p2 = m.get("player1_profile_id"), m.get("player2_profile_id")
+    if not p1 or not p2:
+        raise HTTPException(422, "Your opponent isn't on TennisAce yet, share the match card instead")
+    people = {p["id"]: p for p in await _get("sparring_profiles", {"id": f"in.({p1},{p2})", "select": "id,name,city,email"})}
+    mine = next((p for p in people.values() if (p.get("email") or "").lower() == me_email), None)
+    if not mine or len(people) != 2:
+        raise HTTPException(403, "Only the two players can ask for a rematch")
+    other = people[p2 if mine["id"] == p1 else p1]
+    me_id, other_id = mine["id"], other["id"]
+
+    if await _get("blocks", {"or": f"(and(blocker_id.eq.{me_id},blocked_id.eq.{other_id}),and(blocker_id.eq.{other_id},blocked_id.eq.{me_id}))", "select": "blocker_id", "limit": "1"}):
+        raise HTTPException(403, "You can't send this person a rematch")
+
+    pair = f"(and(from_profile_id.eq.{me_id},to_profile_id.eq.{other_id}),and(from_profile_id.eq.{other_id},to_profile_id.eq.{me_id}))"
+    open_chat = await _get("sparring_requests", {"or": pair, "status": "eq.accepted", "select": "id", "order": "created_at.desc", "limit": "1"})
+    first = (mine.get("name") or "Someone").split(" ")[0]
+
+    if open_chat:
+        rid = open_chat[0]["id"]
+        day_ago = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        recent = await _get("messages", {"request_id": f"eq.{rid}", "sender_email": f"eq.{me_email}", "body": "like.*Rematch?*",
+                                         "created_at": f"gt.{day_ago}", "select": "id", "limit": "1"})
+        if recent:
+            raise HTTPException(409, "You already asked today")
+        await _post("messages", {"request_id": rid, "sender_profile_id": me_id, "sender_email": me_email,
+                                 "body": f"🎾 Rematch? {m.get('score') or ''} was a good one, same again?".replace("  ", " ")})
+        asyncio.create_task(notify_email((other.get("email") or "").lower(), f"{first} wants a rematch 🎾", "Open the chat to pick a time", f"/sparring/chat/{rid}", f"rematch-{rid}"))
+        return {"mode": "chat", "request_id": rid}
+
+    waiting = await _get("sparring_requests", {"from_profile_id": f"eq.{me_id}", "to_profile_id": f"eq.{other_id}", "status": "eq.pending", "select": "id", "limit": "1"})
+    if waiting:
+        raise HTTPException(409, "Your invite is already waiting for a reply")
+    req = await _post("sparring_requests", {"to_profile_id": other_id, "from_profile_id": me_id,
+                                            "requester_name": mine.get("name") or "A player",
+                                            "requester_city": mine.get("city") or "", "from_email": me_email})
+    asyncio.create_task(notify_profile(other_id, f"{first} wants a rematch 🎾", f"Accept to open the chat ({m.get('score') or 'last match'})", "/sparring/my-requests", "rematch"))
+    return {"mode": "invite", "request_id": req.get("id")}
