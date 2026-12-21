@@ -65,6 +65,53 @@ export function RematchButton({ matchId }: { matchId: string }) {
   )
 }
 
+// ── Badges + win streak (earned from confirmed matches) ───
+function BadgesCard({ profileId, isOwn }: { profileId: string; isOwn: boolean }) {
+  const [data, setData] = useState<any>(null)
+  useEffect(() => {
+    fetch(`${BACKEND}/match-history/badges?profile_id=${profileId}`).then(r => (r.ok ? r.json() : null)).then(setData).catch(() => {})
+  }, [profileId])
+  if (!data?.badges) return null
+  const earned = data.badges.filter((b: any) => b.earned)
+  if (!isOwn && earned.length === 0) return null
+  const next = data.badges.filter((b: any) => !b.earned).sort((a: any, b: any) => b.progress / b.target - a.progress / a.target).slice(0, 2)
+  const unit = (b: any) => (b.key.startsWith('rated_') ? ' pts' : '')
+  return (
+    <div style={{ ...card, padding: 14, marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <p style={{ ...muted, fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', margin: 0 }}>Badges · {data.earned_count}/{data.badges.length}</p>
+        {data.current_win_streak >= 2 && <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>🔥 {data.current_win_streak} wins in a row</span>}
+      </div>
+      {earned.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: next.length && isOwn ? 12 : 0 }}>
+          {earned.map((b: any) => (
+            <span key={b.key} title={b.desc}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--accent) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)', borderRadius: 999, padding: '5px 11px', fontSize: 12, fontWeight: 800, color: 'var(--sr-text)' }}>
+              <span style={{ fontSize: 15 }}>{b.emoji}</span>{b.name}
+            </span>
+          ))}
+        </div>
+      )}
+      {isOwn && next.length > 0 && (
+        <div>
+          <p style={{ ...muted, fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', margin: '0 0 8px' }}>Next up</p>
+          {next.map((b: any) => (
+            <div key={b.key} style={{ marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, color: 'var(--sr-text)' }}>
+                <span>{b.emoji} {b.name}</span><span style={muted}>{b.progress}/{b.target}{unit(b)}</span>
+              </div>
+              <p style={{ ...muted, fontSize: 11, margin: '1px 0 4px' }}>{b.desc}</p>
+              <div style={{ height: 6, background: 'var(--sr-input)', borderRadius: 3 }}>
+                <div style={{ height: 6, width: `${Math.max(4, (100 * b.progress) / b.target)}%`, background: 'var(--accent)', borderRadius: 3 }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Pick a player: someone on TennisAce, or just a name (they get an invite link) ───
 type Pick = { profile: any | null; guest: string }
 const emptyPick = (): Pick => ({ profile: null, guest: '' })
@@ -423,6 +470,8 @@ export default function MatchCenter({ profileId, isOwn }: { profileId: string; i
           </div>
         )}
       </div>
+
+      <BadgesCard profileId={profileId} isOwn={isOwn} />
 
       {surfaces.length > 0 && (
         <div style={{ ...card, padding: 14, marginBottom: 12 }}>

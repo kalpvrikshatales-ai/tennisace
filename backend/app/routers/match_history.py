@@ -17,6 +17,7 @@ from app.services.auth import caller_email, require_owner
 from app.services.cities import city_params
 from app.services.db import _headers, _ready, SUPABASE_URL
 from app.routers.push import notify_profile, notify_email
+from app.services import badges as badge_rules
 
 router = APIRouter()
 BASE = f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else ""
@@ -176,7 +177,7 @@ def _all_ids(m: dict) -> list:
 
 # ── rating (Elo replay of confirmed matches; doubles has its own pool) ────────
 
-_rating_cache: dict = {f: {"at": 0.0, "data": {}, "after": {}} for f in ("singles", "doubles")}
+_rating_cache: dict = {f: {"at": 0.0, "data": {}, "after": {}, "before": {}} for f in ("singles", "doubles")}
 
 
 def invalidate_ratings() -> None:
@@ -200,6 +201,7 @@ async def compute_ratings(fmt: str = "singles") -> dict:
     })
     ratings: dict = {}
     after: dict = {}   # match id -> each player's rating right after that match
+    before: dict = {}  # match id -> each player's rating right before that match
     for r in rows:
         side = _winner_side(r)
         t1, t2 = _team(r, "p1"), _team(r, "p2")
@@ -209,6 +211,7 @@ async def compute_ratings(fmt: str = "singles") -> dict:
             ratings.setdefault(pid, {"rating": float(START_RATING), "games": 0})
         r1 = sum(ratings[p]["rating"] for p in t1) / len(t1)
         r2 = sum(ratings[p]["rating"] for p in t2) / len(t2)
+        before[r["id"]] = {pid: int(round(ratings[pid]["rating"])) for pid in t1 + t2}
         e1 = 1 / (1 + 10 ** ((r2 - r1) / 400))
         s1 = 1.0 if side == "p1" else 0.0
         for pid in t1:
@@ -219,7 +222,7 @@ async def compute_ratings(fmt: str = "singles") -> dict:
             ratings[pid]["games"] += 1
         after[r["id"]] = {pid: int(round(ratings[pid]["rating"])) for pid in t1 + t2}
     data = {k: {"rating": int(round(v["rating"])), "games": v["games"]} for k, v in ratings.items()}
-    cache.update({"at": time.time(), "data": data, "after": after})
+    cache.update({"at": time.time(), "data": data, "after": after, "before": before})
     return data
 
 
@@ -394,6 +397,9 @@ async def respond(token: str, body: dict, authorization: str = Header("")):
     if action == "confirm" and m.get("fixture_id"):
         from app.routers import competitions as comp
         await comp.on_match_confirmed({**merged, **update})
+
+    if action == "confirm":
+        asyncio.create_task(_announce_badges({**m, **update}))
 
     me = (await _profiles([pid])).get(pid, {})
     asyncio.create_task(notify_profile(
@@ -656,3 +662,57 @@ async def rematch(match_id: str, authorization: str = Header("")):
                                             "requester_city": mine.get("city") or "", "from_email": me_email})
     asyncio.create_task(notify_profile(other_id, f"{first} wants a rematch 🎾", f"Accept to open the chat ({m.get('score') or 'last match'})", "/sparring/my-requests", "rematch"))
     return {"mode": "invite", "request_id": req.get("id")}
+
+
+# ── Badges & streaks (derived on the fly from confirmed matches, nothing stored) ──
+
+async def _badge_events(profile_id: str) -> list:
+    """This player's confirmed decisive matches, oldest first, as badge events."""
+    rows = await _get("match_history", {
+        "or": _involved(profile_id), "status": "eq.confirmed", "select": "*",
+        "order": "played_at.asc,created_at.asc", "limit": "2000"})
+    await compute_ratings("singles")
+    await compute_ratings("doubles")
+    events = []
+    for r in rows:
+        side, t1, t2 = _winner_side(r), _team(r, "p1"), _team(r, "p2")
+        mine = _my_side(r, profile_id)
+        if not side or not mine or not t1 or not t2:
+            continue
+        fmt = "doubles" if r.get("format") == "doubles" else "singles"
+        cache = _rating_cache[fmt]
+        before = cache.get("before", {}).get(r["id"], {})
+        own, opp = (t1, t2) if mine == "p1" else (t2, t1)
+        won = mine == side
+        avg = lambda team: sum(before.get(x, START_RATING) for x in team) / len(team)
+        events.append({"id": r["id"], "fmt": fmt, "won": won, "surface": r.get("surface"),
+                       "competition": bool(r.get("competition_id")),
+                       "upset": won and (avg(opp) - avg(own)) >= badge_rules.UPSET_GAP,
+                       "rating_after": cache.get("after", {}).get(r["id"], {}).get(profile_id)})
+    return events
+
+
+async def _titles(profile_id: str) -> int:
+    return len(await _get("competitions", {"winner_id": f"eq.{profile_id}", "status": "eq.completed", "select": "id", "limit": "100"}))
+
+
+@router.get("/badges")
+async def badges(profile_id: str = Query(...)):
+    return badge_rules.compute(await _badge_events(profile_id), await _titles(profile_id))
+
+
+async def _announce_badges(match: dict) -> None:
+    """After a match is confirmed, tell each registered player about any badge it just earned."""
+    try:
+        for pid in {x for x in (match.get("player1_profile_id"), match.get("player1b_profile_id"),
+                                match.get("player2_profile_id"), match.get("player2b_profile_id")) if x}:
+            events = await _badge_events(pid)
+            new = badge_rules.newly_earned(
+                badge_rules.compute([e for e in events if e["id"] != match["id"]]), badge_rules.compute(events))
+            if new:
+                first = new[-1]      # the catalog runs roughly easy -> rare, so lead with the most impressive
+                extra = f" (+{len(new) - 1} more)" if len(new) > 1 else ""
+                await notify_profile(pid, f"New badge {first['emoji']} {first['name']}{extra}", first["desc"],
+                                     f"/sparring/{pid}?tab=history", "badge")
+    except Exception:
+        pass
